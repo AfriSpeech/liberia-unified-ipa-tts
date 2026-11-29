@@ -42,6 +42,9 @@ summary { cursor:pointer; font-weight:650; }
 .player { display:none; }
 .player.active { display:block; }
 .status { font-size:12px; color:var(--muted); }
+.recorder-section { display:grid; gap:8px; }
+.recorder-controls { display:flex; flex-wrap:wrap; gap:8px; }
+.waveform { height:60px; background:#f0f0f0; border-radius:8px; border:1px solid var(--line); }
 audio { width:100%; margin:12px 0; }
 .spoken { display:none; padding:10px 12px; background:#eef2ff; color:#3730a3; border-radius:10px; font-style:italic; }
 .meta { display:flex; gap:18px; color:var(--muted); font-size:12px; }
@@ -91,7 +94,19 @@ footer a { color:inherit; }
     <details>
       <summary>Advanced settings</summary>
       <div class="settings">
-        <label for="file">Optional custom voice prompt (3–5s WAV)</label>
+        <div class="recorder-section">
+          <label>Record custom voice prompt (3–5s, continuous speech)</label>
+          <div class="recorder-controls">
+            <button class="btn" id="record-btn" onclick="toggleRecording()">🎙️ Start Recording</button>
+            <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹️ Stop</button>
+            <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶️ Preview</button>
+            <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑️ Clear</button>
+          </div>
+          <div id="recorder-status" class="status"></div>
+          <div id="recorder-waveform" class="waveform" style="display:none;"></div>
+        </div>
+        <hr style="margin:16px 0;">
+        <label for="file">Or upload custom voice prompt (3–5s WAV)</label>
         <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
         <div id="voice-label" class="status">Using default baked-in voice</div>
         <label for="api">API endpoint</label>
@@ -254,6 +269,246 @@ async function submitFeedback() {
   if (res.ok) document.getElementById('feedback-ok').style.display = 'block';
   else alert(`Feedback failed: ${res.status}`);
 }
+let mediaRecorder = null;
+let recordedChunks = [];
+let audioContext = null;
+let recordedBlob = null;
+
+async function toggleRecording() {
+  const btn = document.getElementById('record-btn');
+  const stopBtn = document.getElementById('stop-btn');
+  const status = document.getElementById('recorder-status');
+  const waveform = document.getElementById('recorder-waveform');
+
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      audioContext = new AudioContext({ sampleRate: 24000 });
+      const source = audioContext.createMediaStreamSource(stream);
+      const processor = audioContext.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+
+      processor.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(input));
+        drawWaveform(input);
+      };
+
+      source.connect(processor);
+      processor.connect(audioContext.destination);
+
+      mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/wav' });
+      recordedChunks = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(recordedChunks, { type: 'audio/wav' });
+        await processRecording(blob);
+      };
+
+      mediaRecorder.start(100);
+      btn.disabled = true;
+      btn.style.display = 'none';
+      document.getElementById('stop-btn').disabled = false;
+      document.getElementById('stop-btn').style.display = 'inline-block';
+      document.getElementById('play-recorded-btn').disabled = true;
+      document.getElementById('play-recorded-btn').style.display = 'none';
+      document.getElementById('clear-recorded-btn').disabled = true;
+      document.getElementById('clear-recorded-btn').style.display = 'none';
+      waveform.style.display = 'block';
+      status.textContent = 'Recording... Speak continuously for 3-5 seconds.';
+    } catch (err) {
+      alert('Microphone access denied: ' + err.message);
+    }
+  }
+}
+
+function drawWaveform(input) {
+  const canvas = document.getElementById('recorder-waveform');
+  if (!canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 300;
+  canvas.height = 60;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#4a90d9';
+  const step = canvas.width / input.length;
+  for (let i = 0; i < input.length; i++) {
+    const x = i * step;
+    const h = Math.abs(input[i]) * canvas.height;
+    ctx.fillRect(x, (canvas.height - h) / 2, Math.max(1, step), h);
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+    if (audioContext) audioContext.close();
+    document.getElementById('record-btn').disabled = false;
+    document.getElementById('record-btn').style.display = 'inline-block';
+    document.getElementById('stop-btn').disabled = true;
+    document.getElementById('stop-btn').style.display = 'none';
+    document.getElementById('recorder-status').textContent = 'Processing recording...';
+  }
+}
+
+async function processRecording(blob) {
+  const status = document.getElementById('recorder-status');
+  const waveform = document.getElementById('recorder-waveform');
+
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const audioCtx = new AudioContext({ sampleRate: 24000 });
+    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    const channelData = audioBuffer.getChannelData(0);
+
+    const { trimmedBuffer, duration } = trimSilence(channelData, audioBuffer.sampleRate);
+    const hasPauses = detectPauses(trimmedBuffer, audioBuffer.sampleRate);
+
+    if (hasPauses) {
+      status.textContent = '⚠️ Recording contains pauses. Please record again with continuous speech.';
+      document.getElementById('record-btn').disabled = false;
+      document.getElementById('record-btn').style.display = 'inline-block';
+      document.getElementById('stop-btn').disabled = true;
+      document.getElementById('stop-btn').style.display = 'none';
+      return;
+    }
+
+    if (duration < 2 || duration > 10) {
+      status.textContent = `⚠️ Duration ${duration.toFixed(1)}s out of range (2-10s). Please record again.`;
+      document.getElementById('record-btn').disabled = false;
+      document.getElementById('record-btn').style.display = 'inline-block';
+      document.getElementById('stop-btn').disabled = true;
+      document.getElementById('stop-btn').style.display = 'none';
+      return;
+    }
+
+    const wavBlob = await encodeWAV(trimmedBuffer, audioBuffer.sampleRate);
+    recordedBlob = wavBlob;
+    const base64 = await blobToBase64(wavBlob);
+    customVoice = base64;
+
+    status.textContent = `✅ Recorded ${duration.toFixed(1)}s prompt loaded.`;
+    document.getElementById('voice-label').textContent = `Using recorded prompt (${duration.toFixed(1)}s)`;
+    document.getElementById('play-recorded-btn').disabled = false;
+    document.getElementById('play-recorded-btn').style.display = 'inline-block';
+    document.getElementById('clear-recorded-btn').disabled = false;
+    document.getElementById('clear-recorded-btn').style.display = 'inline-block';
+    document.getElementById('record-btn').disabled = false;
+    document.getElementById('record-btn').style.display = 'inline-block';
+    document.getElementById('stop-btn').disabled = true;
+    document.getElementById('stop-btn').style.display = 'none';
+    waveform.style.display = 'none';
+  } catch (err) {
+    status.textContent = '❌ Processing failed: ' + err.message;
+    document.getElementById('record-btn').disabled = false;
+    document.getElementById('record-btn').style.display = 'inline-block';
+    document.getElementById('stop-btn').disabled = true;
+    document.getElementById('stop-btn').style.display = 'none';
+  }
+}
+
+function trimSilence(channelData, sampleRate) {
+  const threshold = 0.01;
+  let start = 0;
+  let end = channelData.length - 1;
+
+  while (start < channelData.length && Math.abs(channelData[start]) < threshold) start++;
+  while (end > start && Math.abs(channelData[end]) < threshold) end--;
+
+  const trimmed = channelData.subarray(start, end + 1);
+  const duration = trimmed.length / sampleRate;
+  return { trimmedBuffer: trimmed, duration };
+}
+
+function detectPauses(channelData, sampleRate) {
+  const windowSize = Math.floor(sampleRate * 0.1);
+  const threshold = 0.005;
+  let consecutiveSilence = 0;
+  const maxSilenceFrames = Math.floor(sampleRate * 0.3 / windowSize);
+
+  for (let i = 0; i < channelData.length; i += windowSize) {
+    let sum = 0;
+    for (let j = 0; j < windowSize && i + j < channelData.length; j++) {
+      sum += Math.abs(channelData[i + j]);
+    }
+    const rms = Math.sqrt(sum / windowSize);
+    if (rms < threshold) {
+      consecutiveSilence++;
+      if (consecutiveSilence >= maxSilenceFrames) return true;
+    } else {
+      consecutiveSilence = 0;
+    }
+  }
+  return false;
+}
+
+async function encodeWAV(channelData, sampleRate) {
+  const length = channelData.length;
+  const buffer = new ArrayBuffer(44 + length * 2);
+  const view = new DataView(buffer);
+
+  writeString(view, 0, 'RIFF');
+  view.setUint32(4, 36 + length * 2, true);
+  writeString(view, 8, 'WAVE');
+  writeString(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(view, 36, 'data');
+  view.setUint32(40, length * 2, true);
+
+  const int16 = new Int16Array(buffer, 44, length);
+  for (let i = 0; i < length; i++) {
+    const s = Math.max(-1, Math.min(1, channelData[i]));
+    int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function writeString(view, offset, string) {
+  for (let i = 0; i < string.length; i++) {
+    view.setUint8(offset + i, string.charCodeAt(i));
+  }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function playRecordedPrompt() {
+  if (!recordedBlob) return;
+  const url = URL.createObjectURL(recordedBlob);
+  const audio = new Audio(url);
+  audio.play();
+}
+
+function clearRecordedPrompt() {
+  recordedBlob = null;
+  customVoice = null;
+  document.getElementById('voice-label').textContent = 'Using default baked-in voice';
+  document.getElementById('recorder-status').textContent = '';
+  document.getElementById('play-recorded-btn').disabled = true;
+  document.getElementById('play-recorded-btn').style.display = 'none';
+  document.getElementById('clear-recorded-btn').disabled = true;
+  document.getElementById('clear-recorded-btn').style.display = 'none';
+  document.getElementById('record-btn').disabled = false;
+  document.getElementById('record-btn').style.display = 'inline-block';
+}
+
 renderExamples();
 updateCount();
 loadVoices();
