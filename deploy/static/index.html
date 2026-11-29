@@ -58,6 +58,21 @@ audio { width:100%; margin:12px 0; }
 footer { padding:24px; text-align:center; color:var(--muted); font-size:13px; }
 footer a { color:inherit; }
 @media (max-width:640px) { .row { grid-template-columns:1fr; } h1 { font-size:28px; } }
+
+.modal { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; }
+.modal-backdrop { position:absolute; inset:0; background:rgba(0,0,0,0.5); }
+.modal-content { position:relative; background:white; border-radius:16px; padding:24px; max-width:480px; width:90%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.2); }
+.modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.modal-header h3 { margin:0; font-size:18px; }
+.modal-close { background:none; border:none; font-size:24px; cursor:pointer; color:var(--muted); }
+.modal-close:hover { color:var(--ink); }
+.modal-body { display:grid; gap:16px; }
+.recorder-instruction { margin:0; font-size:14px; color:var(--muted); }
+.recorder-prompt-text { background:#f8f9fa; border:1px solid var(--line); border-radius:8px; padding:16px; font-size:15px; line-height:1.5; color:var(--ink); white-space:pre-wrap; }
+.recorder-controls { display:flex; gap:8px; flex-wrap:wrap; }
+.recorder-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.btn-primary { background:var(--brand); color:white; }
+.btn-primary:hover { filter:brightness(1.1); }
 </style>
 </head>
 <body>
@@ -87,31 +102,38 @@ footer a { color:inherit; }
     <div class="row">
       <div><label for="lang">Language</label><select id="lang" onchange="syncVoices()"><option value="kolokwa" selected>Kolokwa</option><option value="kpelle">Kpelle</option><option value="liberian_english">Liberian English</option></select></div>
       <div><label for="voice">Voice</label><select id="voice"></select></div>
+</div>
+
+    <button class="btn" id="go" onclick="generateAudio()">Generate & Play Audio</button>
+
+    <div id="recorder-modal" class="modal" style="display:none;">
+  <div class="modal-backdrop" onclick="closeRecorderModal()"></div>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>Record Voice Prompt</h3>
+      <button class="modal-close" onclick="closeRecorderModal()" aria-label="Close">&times;</button>
     </div>
+    <div class="modal-body">
+      <p class="recorder-instruction">Please read this text clearly and continuously:</p>
+      <div class="recorder-prompt-text" id="recorder-prompt-text">I went to the market this morning and the price of rice has gone up again.</div>
+      <div class="recorder-controls">
+        <button class="btn btn-primary" id="record-btn" onclick="toggleRecording()">🎙️ Start Recording</button>
+        <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹ Stop</button>
+      </div>
+      <div id="recorder-status" class="status"></div>
+      <div id="recorder-waveform" class="waveform" style="display:none;"></div>
+      <div class="recorder-actions" style="display:none;" id="recorder-actions">
+        <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()">▶ Preview</button>
+        <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()">🗑 Clear</button>
+        <button class="btn btn-primary" id="use-recorded-btn" onclick="useRecordedPrompt()">✓ Use This Recording</button>
+      </div>
+    </div>
+  </div>
+</div>
 
-<button class="btn" id="go" onclick="generateAudio()">Generate & Play Audio</button>
-
-    <details>
+<div id="recorder-inline" class="recorder-section" style="display:none;"></div>
       <summary>Advanced settings</summary>
       <div class="settings">
-
-        <div id="recorder-advanced" class="recorder-section" style="display:none;">
-          <label>Record custom voice prompt (3–5s, continuous speech)</label>
-          <div class="recorder-controls">
-            <button class="btn" id="record-btn" onclick="toggleRecording()">🎙️ Start Recording</button>
-            <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹ Stop</button>
-            <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶ Preview</button>
-            <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑 Clear</button>
-          </div>
-          <div id="recorder-status" class="status"></div>
-          <div id="recorder-waveform" class="waveform" style="display:none;"></div>
-        </div>
-
-        <div id="file-upload-section">
-          <label for="file">Or upload custom voice prompt (3–5s WAV)</label>
-          <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
-        </div>
-
         <div id="voice-label" class="status">Using default baked-in voice</div>
         <label for="api">API endpoint</label>
         <input type="text" id="api" value="https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run">
@@ -238,17 +260,16 @@ function syncVoices(skipDefaultText) {
   updateCount();
   renderExamples();
   
-  // Show/hide inline recorder based on selection
+  // Show/hide recorder modal based on selection
   updateRecorderVisibility();
 }
 
 function updateRecorderVisibility() {
   const voiceSelect = document.getElementById('voice');
-  const recorderAdvanced = document.getElementById('recorder-advanced');
-  const fileUploadSection = document.getElementById('file-upload-section');
   const isRecording = voiceSelect.value === '__record__';
-  if (recorderAdvanced) recorderAdvanced.style.display = isRecording ? 'block' : 'none';
-  if (fileUploadSection) fileUploadSection.style.display = isRecording ? 'none' : 'block';
+  const modal = document.getElementById('recorder-modal');
+  if (modal) modal.style.display = isRecording ? 'flex' : 'none';
+  if (isRecording) updateRecorderPromptText();
 }
 
 function updateVoiceLabel(msg) {
@@ -262,6 +283,43 @@ function setGenerateEnabled(enabled) {
     btn.disabled = !enabled;
     btn.textContent = enabled ? 'Generate & Play Audio' : 'Loading…';
   }
+}
+
+function updateRecorderPromptText() {
+  const lang = document.getElementById('lang').value;
+  const prompts = {
+    kolokwa: 'I went to the market this morning and the price of rice has gone up again.',
+    kpelle: 'Bɛyɛi, dɛŋ ka pɔn kɔw laa. I am here.',
+    liberian_english: 'I went to the market this morning and the price of rice has gone up again.'
+  };
+  const text = prompts[document.getElementById('lang').value] || prompts.kolokwa;
+  const el = document.getElementById('recorder-prompt-text');
+  if (el) el.textContent = text;
+}
+
+function openRecorderModal() {
+  const modal = document.getElementById('recorder-modal');
+  if (modal) {
+    modal.style.display = 'flex';
+    updateRecorderPromptText();
+    resetRecorderUI();
+  }
+}
+
+function closeRecorderModal() {
+  const modal = document.getElementById('recorder-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function resetRecorderUI() {
+  document.getElementById('record-btn').disabled = false;
+  document.getElementById('record-btn').style.display = 'inline-block';
+  document.getElementById('stop-btn').disabled = true;
+  document.getElementById('stop-btn').style.display = 'none';
+  document.getElementById('recorder-actions').style.display = 'none';
+  document.getElementById('recorder-status').textContent = '';
+  document.getElementById('recorder-waveform').style.display = 'none';
+  recordedBlob = null;
 }
 async function loadVoiceFile(input) {
   if (!input.files.length) return;
