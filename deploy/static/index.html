@@ -89,26 +89,29 @@ footer a { color:inherit; }
       <div><label for="voice">Voice</label><select id="voice"></select></div>
     </div>
 
-    <button class="btn" id="go" onclick="generateAudio()">Generate & Play Audio</button>
-
-    <div id="recorder-inline" class="recorder-section" style="display:none;">
-      <label>Record custom voice prompt (3–5s, continuous speech)</label>
-      <div class="recorder-controls">
-        <button class="btn" id="record-btn" onclick="toggleRecording()">🎹 Start Recording</button>
-        <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹ Stop</button>
-        <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶\ufe0f Preview</button>
-        <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑 Clear</button>
-      </div>
-      <div id="recorder-status" class="status"></div>
-      <div id="recorder-waveform" class="waveform" style="display:none;"></div>
-    </div>
+<button class="btn" id="go" onclick="generateAudio()">Generate & Play Audio</button>
 
     <details>
       <summary>Advanced settings</summary>
       <div class="settings">
 
-        <label for="file">Or upload custom voice prompt (3–5s WAV)</label>
-        <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
+        <div id="recorder-advanced" class="recorder-section" style="display:none;">
+          <label>Record custom voice prompt (3–5s, continuous speech)</label>
+          <div class="recorder-controls">
+            <button class="btn" id="record-btn" onclick="toggleRecording()">🎙️ Start Recording</button>
+            <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹ Stop</button>
+            <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶ Preview</button>
+            <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑 Clear</button>
+          </div>
+          <div id="recorder-status" class="status"></div>
+          <div id="recorder-waveform" class="waveform" style="display:none;"></div>
+        </div>
+
+        <div id="file-upload-section">
+          <label for="file">Or upload custom voice prompt (3–5s WAV)</label>
+          <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
+        </div>
+
         <div id="voice-label" class="status">Using default baked-in voice</div>
         <label for="api">API endpoint</label>
         <input type="text" id="api" value="https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run">
@@ -241,12 +244,11 @@ function syncVoices(skipDefaultText) {
 
 function updateRecorderVisibility() {
   const voiceSelect = document.getElementById('voice');
-  const recorderInline = document.getElementById('recorder-inline');
-  if (voiceSelect.value === '__record__') {
-    recorderInline.style.display = 'block';
-  } else {
-    recorderInline.style.display = 'none';
-  }
+  const recorderAdvanced = document.getElementById('recorder-advanced');
+  const fileUploadSection = document.getElementById('file-upload-section');
+  const isRecording = voiceSelect.value === '__record__';
+  if (recorderAdvanced) recorderAdvanced.style.display = isRecording ? 'block' : 'none';
+  if (fileUploadSection) fileUploadSection.style.display = isRecording ? 'none' : 'block';
 }
 
 function updateVoiceLabel(msg) {
