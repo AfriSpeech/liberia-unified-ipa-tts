@@ -6,10 +6,19 @@ import yaml
 from pocket_tts import TTSModel
 from pocket_tts.utils.utils import download_if_necessary
 
-from .g2p import TEXT_LANGS, normalize_lang, normalize_text, to_ipa
+from .g2p import normalize_lang, phonemize_text
 from .guidance import GuidedTTSModel
 from .tags import condition_prefix
 from .voices import builtin_voice_path
+
+TERMINAL_PUNCTUATION = set(".!?…")
+
+
+def ensure_terminal_punctuation(text):
+    text = text.strip()
+    if not text or text[-1] in TERMINAL_PUNCTUATION:
+        return text
+    return f"{text}."
 
 
 class UnifiedTTS:
@@ -43,7 +52,9 @@ class UnifiedTTS:
         config["flow_lm"]["lookup_table"]["tokenizer_path"] = str(tokenizer)
         config["flow_lm"]["lookup_table"]["n_bins"] = 4000
         config_path = weights_path.with_name("unified_inference_config.yaml")
-        config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        config_path.write_text(
+            yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
+        )
         model = TTSModel.load_model(
             config=str(config_path), temp=temperature, eos_threshold=eos_threshold
         ).to(device)
@@ -51,14 +62,19 @@ class UnifiedTTS:
             model = GuidedTTSModel.wrap(model, cfg)
         return cls(model, device, cfg, temperature)
 
-    def phonemize(self, text, lang, style=None):
+    def phonemize(self, text, lang, style=None, g2p_mode="ipa"):
         lang = normalize_lang(lang)
-        if lang in TEXT_LANGS:
-            model_text = normalize_text(text)
+        clean = ensure_terminal_punctuation(text)
+        if g2p_mode == "mixed":
+            from .g2p import to_mixed
+
+            model_text = to_mixed(clean, lang)
+            frontend = "mixed"
+        elif g2p_mode == "transcript":
+            model_text = clean
             frontend = "transcript"
         else:
-            model_text = to_ipa(text, lang)
-            frontend = "africa-g2p"
+            model_text, frontend = phonemize_text(clean, lang, codeswitch=True)
         prefix = condition_prefix(lang, style)
         return {
             "text": f"{prefix} {model_text}",
@@ -73,14 +89,25 @@ class UnifiedTTS:
             self._states[key] = self.model.get_state_for_audio_prompt(voice)
         return self._states[key]
 
-    def generate(self, text, lang, voice=None, out=None, seed=None, style=None):
+    def generate(
+        self,
+        text,
+        lang,
+        voice=None,
+        out=None,
+        seed=None,
+        style=None,
+        g2p_mode="ipa",
+    ):
         voice = voice or builtin_voice_path(lang)
         if voice is None:
             raise ValueError(f"no built-in voice prompt for language: {lang}")
-        model_input = self.phonemize(text, lang, style)
+        model_input = self.phonemize(text, lang, style, g2p_mode=g2p_mode)
         if seed is not None:
             torch.manual_seed(seed)
-        audio = self.model.generate_audio(self._state(voice), model_input["text"], max_tokens=250)
+        audio = self.model.generate_audio(
+            self._state(voice), model_input["text"], max_tokens=250
+        )
         audio = audio.detach().cpu().numpy().astype("float32")
         result = {**model_input, "audio": audio, "voice": str(voice)}
         if out is not None:

@@ -38,7 +38,13 @@ Source checkpoint: `{checkpoint}`
 
 Distilled CFG baking: inference should use `cfg={cfg}`.
 
-Built-in voice prompts are bundled under `voice_prompts/`.
+Status: private model repo for testing. Public samples are available at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples and the live demo at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-demo.
+
+Built-in voice prompts are bundled under `voice_prompts/`. Defaults are `le_1`, `ko_2`, `kp_2`, and `lo_1`; alternates are `le_2`, `ko_1`, `kp_1`, and `lo_2`.
+
+The public demo exposes only Loma, Kpelle, and Kolokwa. Loma and Kpelle use their own tags and voices with the Africa TTS code-switch lexicon for embedded English. Kolokwa maps to the `<lang:kpelle>` tag with `kp_2` default and `lo_1` alternate voice, but bypasses the code-switch lexicon: text is phonemized with Africa G2P as Kpelle for `kp_2` and as Loma for `lo_1`, as in the previous Space behavior with English typed into Kpelle. The `<lang:kolokwa>` and `<lang:liberian_english>` tags remain in the tokenizer but are not exposed in the demo.
+
+Validation: 64-prompt single-language OOD set, micro CER `0.3224`, macro CER `0.4526`. Routed 72-prompt samples: Loma micro `0.9508`, Kpelle micro `0.3557`, Kolokwa micro `0.3545`; gallery at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples.
 """
     path.write_text(text, encoding="utf-8")
 
@@ -47,8 +53,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", type=Path, required=True)
     ap.add_argument("--checkpoint", type=Path)
-    ap.add_argument("--tokenizer", type=Path, default=Path("/mnt/volume_d2wey28/projects/liberian-english-speech/unified_guided_tts/tokenizer/ipa_sp4000.json"))
-    ap.add_argument("--voice-dir", type=Path, default=Path("/mnt/volume_d2wey28/projects/liberia-unified-ipa-tts/unified_tts/voice_prompts"))
+    ap.add_argument(
+        "--tokenizer",
+        type=Path,
+        default=Path(
+            "/mnt/volume_d2wey28/projects/liberian-english-speech/unified_guided_tts/tokenizer/ipa_sp4000.json"
+        ),
+    )
+    ap.add_argument(
+        "--voice-dir",
+        type=Path,
+        default=Path(
+            "/mnt/volume_d2wey28/projects/liberia-unified-ipa-tts/unified_tts/voice_prompts"
+        ),
+    )
     ap.add_argument("--repo-id", required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--cfg", type=float, default=1.0)
@@ -69,13 +87,19 @@ def main():
     config["replace_characters"] = {}
     config["capitalize_first_letter"] = False
     config["flow_lm"]["lookup_table"]["tokenizer"] = "tokenizers"
-    config["flow_lm"]["lookup_table"]["tokenizer_path"] = f"hf://{args.repo_id}/tokenizer.json"
+    config["flow_lm"]["lookup_table"]["tokenizer_path"] = (
+        f"hf://{args.repo_id}/tokenizer.json"
+    )
     config["flow_lm"]["lookup_table"]["n_bins"] = 4000
 
     shutil.copyfile(checkpoint, args.export_dir / "model.safetensors")
     shutil.copyfile(args.tokenizer, args.export_dir / "tokenizer.json")
-    (args.export_dir / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-    write_model_card(args.export_dir / "README.md", args.name, args.repo_id, args.cfg, checkpoint)
+    (args.export_dir / "config.yaml").write_text(
+        yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
+    )
+    write_model_card(
+        args.export_dir / "README.md", args.name, args.repo_id, args.cfg, checkpoint
+    )
 
     voice_out = args.export_dir / "voice_prompts"
     if voice_out.exists():
@@ -85,14 +109,21 @@ def main():
     if voice_manifest.exists():
         rows = json.loads(voice_manifest.read_text(encoding="utf-8"))
         for row in rows:
-            row["wav"] = str(Path("voice_prompts") / f"{row['language']}.wav")
-            row["file"] = f"{row['language']}.wav"
-        voice_manifest.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+            file = str(row.get("file") or Path(str(row.get("wav", ""))).name)
+            if not (voice_out / file).exists():
+                file = f"{row['language']}.wav"
+            row["file"] = file
+            row["wav"] = str(Path("voice_prompts") / file)
+        voice_manifest.write_text(
+            json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
 
     if args.push:
         api = HfApi()
         api.create_repo(args.repo_id, repo_type="model", private=False, exist_ok=True)
-        api.upload_folder(repo_id=args.repo_id, folder_path=str(args.export_dir), repo_type="model")
+        api.upload_folder(
+            repo_id=args.repo_id, folder_path=str(args.export_dir), repo_type="model"
+        )
         print(f"pushed {args.repo_id}")
     else:
         print(f"prepared {args.export_dir}")

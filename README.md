@@ -1,15 +1,16 @@
 # Liberia Unified TTS
 
-Training and inference code for a unified Pocket TTS model covering Kolokwa/Liberian English text, Loma IPA, and Kpelle IPA.
+Training and inference code for a unified Pocket TTS model with Loma, Kpelle, and Kolokwa demo routing.
 
 ## Inference pipeline
 
 - No T5 model is used at training or inference time.
-- `kolokwa`: text -> `<lang:kolokwa>` prefix -> TTS model.
-- `liberian_english`: text -> `<lang:liberian_english>` prefix -> TTS model.
-- `loma`: text -> `africa-g2p` code `lom` -> `<lang:loma>` prefix -> TTS model.
-- `kpelle`: text -> `africa-g2p` code `xpe` -> `<lang:kpelle>` prefix -> TTS model.
-- Language labels are conditioning tokens stored as `condition_prefix` in the manifest and prepended during inference.
+- The training tokenizer still contains four language tokens, but the public demo uses only `<lang:loma>` and `<lang:kpelle>`.
+- `loma`: text -> Africa-style code-switch frontend -> `<lang:loma>` prefix -> TTS model.
+- `kpelle`: text -> Africa-style code-switch frontend -> `<lang:kpelle>` prefix -> TTS model.
+- `kolokwa`: text -> Africa G2P as Kpelle for `kp_2` or as Loma for `lo_1` -> `<lang:kpelle>` prefix -> TTS model.
+- Kolokwa-style speech is produced by typing English into the Kolokwa option; the demo does not expose Liberian English or the `<lang:kolokwa>` / `<lang:liberian_english>` tags.
+- Kolokwa bypasses the code-switch lexicon. Embedded English in Loma/Kpelle selections is converted with the Africa TTS code-switch lexicon while local words use their native G2P rules.
 
 ## Setup
 
@@ -60,7 +61,9 @@ python -m unified_tts.cli \
   --out out/kolokwa.wav
 ```
 
-The CLI defaults to `AfriSpeech/liberian-unified-ipa-tts` with `cfg=1.0` and a bundled per-language voice prompt. Pass `--voice /path/to/voice.wav` to override the voice, or `--cfg 2.0` with `--checkpoint hf://AfriSpeech/liberian-unified-ipa-tts-teacher/model.safetensors` for the teacher.
+The CLI defaults to the private `AfriSpeech/liberia-unified-ipa-tts` repo with `cfg=1.0` and still exposes the four trained tags. The public API and Space use `unified_tts/routing.py` instead: only Loma, Kpelle, and Kolokwa are exposed; Kolokwa maps to the Kpelle tag with `kp_2` default and `lo_1` alternate. Inputs without terminal punctuation get a full stop appended before tokenization. Kolokwa bypasses the code-switch lexicon and phonemizes text with Africa G2P as Kpelle for `kp_2` or as Loma for `lo_1`; embedded English in Loma/Kpelle selections still uses the Africa TTS code-switch lexicon. Pass `--voice /path/to/voice.wav` to override the voice in the CLI, or `--cfg 2.0` with `--checkpoint hf://AfriSpeech/liberian-unified-ipa-tts-teacher/model.safetensors` for the teacher.
+
+The public testing demo is at `https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-demo` and calls the Modal API at `https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run`. The public sample gallery is at `https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples`. Deploy the API with `MODAL_PROFILE=michaelseth70 modal deploy deploy/modal_app.py`; it reads the private model with the `liberia-unified-ipa-tts-hf` Modal secret.
 
 ## Regenerate sample page
 

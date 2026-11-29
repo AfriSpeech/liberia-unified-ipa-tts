@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liberia Unified Speech Studio</title>
+<link rel="icon" href="https://leinhub.org/lein-badge.png" type="image/png">
+<style>
+:root { --bg:#f7f8fb; --card:#fff; --ink:#14213d; --muted:#637083; --line:#e3e7ee; --brand:#2563eb; --brand2:#7c3aed; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+nav { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 24px; background:white; border-bottom:1px solid var(--line); }
+.brand-link { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }
+.brand-badge { width:34px; height:34px; border-radius:8px; }
+.brand-title { display:block; font-weight:800; letter-spacing:.06em; }
+.brand-subtitle { display:block; font-size:11px; color:var(--muted); }
+.nav-actions { display:flex; gap:8px; }
+.nav-btn { padding:8px 12px; border-radius:8px; color:var(--ink); text-decoration:none; border:1px solid var(--line); font-size:13px; }
+.nav-btn.primary { color:white; background:var(--brand); border-color:var(--brand); }
+main { max-width:900px; margin:auto; padding:32px 20px; }
+.hero { margin-bottom:22px; }
+.eyebrow { color:var(--brand); font-weight:700; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+h1 { margin:6px 0; font-size:34px; }
+.hero-desc { color:var(--muted); max-width:720px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 8px 28px rgba(15,23,42,.06); margin-bottom:18px; }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+label { display:block; font-weight:650; font-size:13px; margin-bottom:6px; }
+select,input[type=text],textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:white; }
+textarea { min-height:110px; resize:vertical; }
+.label-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.count { color:var(--muted); font-size:12px; }
+.chips-label { margin-top:12px; font-size:12px; color:var(--muted); }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chip { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px; padding:6px 10px; font-size:12px; line-height:1.35; text-align:left; max-width:100%; white-space:normal; cursor:pointer; }
+
+.chip:hover { border-color:var(--brand); color:var(--brand); }
+.btn { display:inline-flex; align-items:center; gap:8px; border:0; border-radius:10px; padding:12px 18px; color:white; background:var(--brand); font-weight:700; cursor:pointer; }
+.btn:disabled { opacity:.6; cursor:wait; }
+details { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+summary { cursor:pointer; font-weight:650; }
+.settings { display:grid; gap:12px; padding-top:12px; }
+.player { display:none; }
+.player.active { display:block; }
+.status { font-size:12px; color:var(--muted); }
+audio { width:100%; margin:12px 0; }
+.spoken { display:none; padding:10px 12px; background:#eef2ff; color:#3730a3; border-radius:10px; font-style:italic; }
+.meta { display:flex; gap:18px; color:var(--muted); font-size:12px; }
+.feedback { margin-top:16px; border-top:1px solid var(--line); padding-top:14px; }
+.tags { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.tag { border:1px solid var(--line); background:white; border-radius:999px; padding:5px 10px; font-size:12px; cursor:pointer; }
+.tag.selected { background:#ede9fe; border-color:var(--brand2); color:#5b21b6; }
+.fb-row { display:flex; gap:8px; }
+.fb-row input { flex:1; }
+.ok { display:none; margin-top:8px; color:#047857; }
+footer { padding:24px; text-align:center; color:var(--muted); font-size:13px; }
+footer a { color:inherit; }
+@media (max-width:640px) { .row { grid-template-columns:1fr; } h1 { font-size:28px; } }
+</style>
+</head>
+<body>
+<nav>
+  <a href="https://leinhub.org/" target="_blank" rel="noopener" class="brand-link">
+    <img src="https://leinhub.org/lein-badge.png" alt="LEIN Badge" class="brand-badge">
+    <span><span class="brand-title">LEIN</span><span class="brand-subtitle">Liberia Entrepreneurship and Innovation Network</span></span>
+  </a>
+  <div class="nav-actions">
+    <a href="https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples" target="_blank" rel="noopener" class="nav-btn">Samples</a>
+    <a href="https://leinhub.org/solutions" target="_blank" rel="noopener" class="nav-btn primary">Solutions Hub</a>
+  </div>
+</nav>
+<main>
+  <div class="hero">
+    <div class="eyebrow">LEIN Solutions Hub · Voice AI</div>
+    <h1>Liberia Unified Speech Studio</h1>
+    <p class="hero-desc">Kpelle uses mixed English orthography + local IPA. Kolokwa and Liberian English use raw transcript.</p>
+  </div>
+
+  <section class="card">
+    <div class="label-row"><span><label for="text">Text to Speak</label></span><span class="count" id="count">0 characters</span></div>
+    <textarea id="text" oninput="updateCount()">I went to the market this morning and the price of rice has gone up again.</textarea>
+    <div class="chips-label" id="examples-label">Click a Kolokwa example to load it:</div>
+    <div class="chips" id="chips"></div>
+
+    <div class="row">
+      <div><label for="lang">Language</label><select id="lang" onchange="syncVoices()"><option value="kolokwa" selected>Kolokwa</option><option value="kpelle">Kpelle</option><option value="liberian_english">Liberian English</option></select></div>
+      <div><label for="voice">Baked-in Voice</label><select id="voice"></select></div>
+    </div>
+
+    <button class="btn" id="go" onclick="generateAudio()">Generate &amp; Play Audio</button>
+
+    <details>
+      <summary>Advanced settings</summary>
+      <div class="settings">
+        <label for="file">Optional custom voice prompt (3–5s WAV)</label>
+        <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
+        <div id="voice-label" class="status">Using default baked-in voice</div>
+        <label for="api">API endpoint</label>
+        <input type="text" id="api" value="https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run">
+      </div>
+    </details>
+  </section>
+
+  <section class="card player" id="player">
+    <div class="status">Audio ready — playing automatically</div>
+    <div class="spoken" id="spoken"></div>
+    <audio id="audio" controls autoplay></audio>
+    <div class="meta"><span id="duration">Duration: -</span><span id="compute">Compute: -</span><span id="speed">Speed: -</span></div>
+    <div class="feedback">
+      <div><b>How does this audio sound?</b></div>
+      <div class="tags" id="tags">
+        <button class="tag" onclick="toggleTag(this)">Natural pronunciation</button>
+        <button class="tag" onclick="toggleTag(this)">Accurate language</button>
+        <button class="tag" onclick="toggleTag(this)">Good pacing</button>
+        <button class="tag" onclick="toggleTag(this)">Needs clearer accent</button>
+        <button class="tag" onclick="toggleTag(this)">Robotic tone</button>
+        <button class="tag" onclick="toggleTag(this)">Unclear / muffled</button>
+      </div>
+      <div class="fb-row"><input id="comment" type="text" placeholder="Optional notes"><button class="btn" onclick="submitFeedback()">Send Feedback</button></div>
+      <div class="ok" id="feedback-ok">Thank you! Feedback saved.</div>
+    </div>
+  </section>
+</main>
+<footer>© 2026 <a href="https://leinhub.org/">LEIN</a> · <a href="https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples">Samples</a> · <a href="https://africancaribbeannetwork.org">AACN</a></footer>
+<script>
+const FALLBACK_VOICES = [
+  {language:'kpelle', id:'kp_2', label:'Kpelle voice', default:true}, {language:'kpelle', id:'kp_1', label:'Kpelle voice 1'},
+  {language:'kolokwa', id:'ko_2', label:'Kolokwa voice', default:true}, {language:'kolokwa', id:'ko_1', label:'Kolokwa voice 1'},
+  {language:'liberian_english', id:'le_1', label:'Liberian English voice', default:true}, {language:'liberian_english', id:'le_2', label:'Liberian English voice 1'}
+];
+let voices = FALLBACK_VOICES;
+let customVoice = null;
+let lastPrompt = '';
+const langName = {kpelle:'Kpelle', kolokwa:'Kolokwa', liberian_english:'Liberian English'};
+const DEFAULT_TEXTS = {
+  kpelle: 'Bɛyɛi, dɛŋ ka pɔn kɔw laa. I am here.',
+  kolokwa: 'I went to the market this morning and the price of rice has gone up again.',
+  liberian_english: 'I went to the market this morning and the price of rice has gone up again.'
+};
+const EXAMPLES = [
+  {lang:'kpelle', text:'Bɛyɛi, dɛŋ ka pɔn kɔw laa. I am here.'},
+  {lang:'kpelle', text:'gbaa village'},
+  {lang:'kpelle', text:'Say it again. koo yɛ'},
+  {lang:'kpelle', text:'Waa wɛɛ. Thank you very much.'},
+  {lang:'kolokwa', text:'I went to the market this morning and the price of rice has gone up again.'},
+  {lang:'kolokwa', text:'The teacher told us to bring our books tomorrow.'},
+  {lang:'kolokwa', text:'I need small change to buy bread at the shop.'},
+  {lang:'kolokwa', text:'Please send me the report before the meeting starts tomorrow.'},
+  {lang:'kolokwa', text:'The children are reading in the classroom while the rain falls outside.'},
+  {lang:'kolokwa', text:'If you see Samuel, tell him that I will call him later.'},
+  {lang:'liberian_english', text:'I went to the market this morning and the price of rice has gone up again.'},
+  {lang:'liberian_english', text:'The teacher told us to bring our books tomorrow.'},
+  {lang:'liberian_english', text:'I need small change to buy bread at the shop.'},
+  {lang:'liberian_english', text:'Please send me the report before the meeting starts tomorrow.'},
+  {lang:'liberian_english', text:'The children are reading in the classroom while the rain falls outside.'},
+  {lang:'liberian_english', text:'If you see Samuel, tell him that I will call him later.'}
+];
+
+function baseUrl() { return document.getElementById('api').value.trim().replace(/\/+$/,''); }
+function updateCount() { document.getElementById('count').innerText = `${document.getElementById('text').value.length} characters`; }
+function setPrompt(lang, text) { document.getElementById('lang').value = lang; document.getElementById('text').value = text; syncVoices(true); updateCount(); }
+function renderExamples() {
+  const lang = document.getElementById('lang').value;
+  const row = document.getElementById('chips');
+  row.innerHTML = '';
+  document.getElementById('examples-label').innerText = `Click a ${langName[lang] || lang} example to load it:`;
+  EXAMPLES.filter(example => example.lang === lang).forEach(example => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = example.text;
+    chip.title = example.text;
+    chip.onclick = () => { setPrompt(example.lang, example.text); generateAudio(); };
+    row.appendChild(chip);
+  });
+}
+function decodeHeader(v) { try { return decodeURIComponent(escape(atob(v))); } catch (e) { return ''; } }
+
+async function loadVoices() {
+  try {
+    const res = await fetch(`${baseUrl()}/v1/voices`);
+    if (res.ok) { const body = await res.json(); if (body.voices && body.voices.length) voices = body.voices; }
+  } catch (e) {}
+  syncVoices();
+}
+function syncVoices(skipDefaultText) {
+  const lang = document.getElementById('lang').value;
+  const select = document.getElementById('voice');
+  select.innerHTML = '';
+  voices.filter(v => v.language === lang).forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.id;
+    opt.textContent = `${v.label || v.id}${v.default ? ' (default)' : ''}`;
+    opt.selected = !!v.default;
+    select.appendChild(opt);
+  });
+  if (!skipDefaultText) {
+    document.getElementById('text').value = DEFAULT_TEXTS[lang] || '';
+  }
+  updateCount();
+  renderExamples();
+}
+async function loadVoiceFile(input) {
+  if (!input.files.length) return;
+  const buffer = await input.files[0].arrayBuffer();
+  customVoice = btoa(new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
+  document.getElementById('voice-label').innerText = `Loaded: ${input.files[0].name}`;
+}
+function toggleTag(btn) { btn.classList.toggle('selected'); }
+
+async function generateAudio() {
+  const text = document.getElementById('text').value.trim();
+  const lang = document.getElementById('lang').value;
+  if (!text) { alert('Please enter some text to speak.'); return; }
+  lastPrompt = text;
+  const go = document.getElementById('go');
+  go.disabled = true; go.innerText = 'Generating...';
+  try {
+    const t0 = performance.now();
+    const res = await fetch(`${baseUrl()}/v1/tts`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text, lang, style:lang, voice_id:document.getElementById('voice').value, voice_wav_base64:customVoice})
+    });
+    if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = document.getElementById('audio');
+    audio.src = url;
+    await audio.play().catch(() => {});
+    const dur = res.headers.get('X-Audio-Seconds') || (blob.size / 48000).toFixed(2);
+    const comp = res.headers.get('X-Compute-Seconds') || ((performance.now() - t0) / 1000).toFixed(2);
+    document.getElementById('duration').innerText = `Duration: ${dur}s`;
+    document.getElementById('compute').innerText = `Compute: ${comp}s`;
+    document.getElementById('speed').innerText = `Speed: ${res.headers.get('X-Realtime-Factor') || (dur / Math.max(comp, .01)).toFixed(1) + 'x'}`;
+    const spoken = decodeHeader(res.headers.get('X-Spoken-Text') || '');
+    const box = document.getElementById('spoken');
+    box.textContent = `Model input: ${spoken}`;
+    box.style.display = spoken ? 'block' : 'none';
+    document.getElementById('player').classList.add('active');
+  } catch (err) {
+    alert(`Generation failed: ${err.message}`);
+  } finally {
+    go.disabled = false; go.innerText = 'Generate & Play Audio';
+  }
+}
+
+async function submitFeedback() {
+  const tags = Array.from(document.querySelectorAll('.tag.selected')).map(t => t.innerText);
+  const comment = document.getElementById('comment').value.trim();
+  if (!tags.length && !comment) { alert('Please select a tag or enter a comment.'); return; }
+  const res = await fetch(`${baseUrl()}/v1/feedback`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:lastPrompt, tags, comment, timestamp:new Date().toISOString()})
+  });
+  if (res.ok) document.getElementById('feedback-ok').style.display = 'block';
+  else alert(`Feedback failed: ${res.status}`);
+}
+renderExamples();
+updateCount();
+loadVoices();
+</script>
+</body>
+</html>
