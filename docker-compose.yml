@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  liberia-tts:
+    build: .
+    container_name: liberia-tts
+    ports:
+      - "8000:8000"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+      - LIBERIA_TTS_MODEL_REPO=AfriSpeech/liberia-unified-ipa-tts
+      - LIBERIA_TTS_MODEL_DIR=/app/model_cache
+    volumes:
+      - ./model_cache:/app/model_cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

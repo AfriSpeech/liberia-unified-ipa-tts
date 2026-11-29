@@ -1,10 +1,10 @@
-torch
-transformers
-huggingface_hub
-sentencepiece
-soundfile
-pyyaml
-numpy
-phonemize
-pocket-tts
-git+https://github.com/AfriSpeech/africa-g2p.git@a8a53cd2e5c8cadba1a3d73ee2f6cca401e9b190
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+huggingface-hub==0.20.3
+soundfile==0.12.1
+pocket-tts==0.1.0
+africa-g2p @ git+https://github.com/AfriSpeech/africa-g2p.git@a8a5b5b1b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5
+python-dotenv==1.0.0
+pyyaml==6.0.1
