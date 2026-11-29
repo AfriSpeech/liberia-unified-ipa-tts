@@ -171,6 +171,7 @@ const FALLBACK_VOICES = [
 ];
 let voices = FALLBACK_VOICES;
 let customVoice = null;
+let lastVoiceSelection = null;
 let lastPrompt = '';
 const langName = {kpelle:'Kpelle', kolokwa:'Kolokwa', liberian_english:'Liberian English'};
 const DEFAULT_TEXTS = {
@@ -228,13 +229,13 @@ async function loadVoices() {
     if (res.ok) { const body = await res.json(); if (body.voices && body.voices.length) voices = body.voices; }
   } catch (e) {}
   syncVoices();
-  updateVoiceLabel('Ready');
+  if (document.getElementById('voice').value !== '__custom__') updateVoiceLabel('Ready');
   setGenerateEnabled(true);
 }
 function syncVoices(skipDefaultText) {
   const lang = document.getElementById('lang').value;
   const select = document.getElementById('voice');
-  const prevValue = select.value;
+  const prevValue = select.value || lastVoiceSelection;
   select.innerHTML = '';
   // Add baked-in voices
   voices.filter(v => v.language === lang).forEach(v => {
@@ -244,25 +245,31 @@ function syncVoices(skipDefaultText) {
     opt.selected = !!v.default;
     select.appendChild(opt);
   });
-  // Add "Record custom voice" option
+  // Add a persistent option for an accepted recording
+  if (customVoice) {
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = '🎙️ Recorded voice';
+    select.appendChild(customOpt);
+  }
+  // Add "Record custom voice" action
   const recordOpt = document.createElement('option');
   recordOpt.value = '__record__';
   recordOpt.textContent = '🎙️ Record custom voice';
   select.appendChild(recordOpt);
 
-  // Restore previous selection if it exists in new options
-  if (prevValue && Array.from(select.options).some(o => o.value === prevValue)) {
-    select.value = prevValue;
-  }
+  const optionValues = Array.from(select.options).map(o => o.value);
+  if (prevValue && optionValues.includes(prevValue)) select.value = prevValue;
+  else if (lastVoiceSelection && optionValues.includes(lastVoiceSelection)) select.value = lastVoiceSelection;
+  if (select.value !== '__record__') lastVoiceSelection = select.value;
 
   if (!skipDefaultText) {
     document.getElementById('text').value = DEFAULT_TEXTS[lang] || '';
   }
   updateCount();
   renderExamples();
-  
-  // Show/hide recorder modal based on selection
   updateRecorderVisibility();
+  refreshVoiceLabel();
 }
 
 function updateRecorderVisibility() {
@@ -278,9 +285,18 @@ function updateVoiceLabel(msg) {
   if (label) label.textContent = msg;
 }
 
+function refreshVoiceLabel() {
+  const label = document.getElementById('voice-label');
+  if (!label) return;
+  const selected = document.getElementById('voice').value;
+  if (selected === '__custom__') label.textContent = customVoice ? 'Using recorded voice prompt' : 'Using default baked-in voice';
+  else if (selected === '__record__') label.textContent = 'Ready to record a new voice prompt';
+  else label.textContent = 'Using default baked-in voice';
+}
+
 function selectedVoiceId() {
   const selected = document.getElementById('voice').value;
-  if (selected !== '__record__') return selected;
+  if (selected !== '__record__' && selected !== '__custom__') return selected;
   const lang = document.getElementById('lang').value;
   const match = voices.find(v => v.language === lang && v.default) || voices.find(v => v.language === lang);
   return match ? match.id : (lang === 'kpelle' ? 'kp_2' : lang === 'kolokwa' ? 'ko_2' : 'le_1');
@@ -332,11 +348,15 @@ function closeRecorderModal(cancel) {
     resetRecorderUI();
     const select = document.getElementById('voice');
     if (select && select.value === '__record__') {
-      const fallback = Array.from(select.options).find(o => o.value !== '__record__' && o.selected) || Array.from(select.options).find(o => o.value !== '__record__');
-      if (fallback) select.value = fallback.value;
+      const optionValues = Array.from(select.options).map(o => o.value);
+      const fallback = lastVoiceSelection || (optionValues.find(v => v !== '__record__' && v !== '__custom__'));
+      if (fallback && optionValues.includes(fallback)) select.value = fallback;
+      else if (select.value === '__record__') select.value = optionValues.find(v => v !== '__record__') || select.value;
+      if (select.value !== '__record__') lastVoiceSelection = select.value;
     }
   }
   if (modal) modal.style.display = 'none';
+  refreshVoiceLabel();
 }
 
 function resetRecorderUI() {
@@ -358,6 +378,11 @@ function useRecordedPrompt() {
     return;
   }
   customVoice = pendingVoiceBase64;
+  syncVoices(true);
+  const select = document.getElementById('voice');
+  if (select) select.value = '__custom__';
+  lastVoiceSelection = '__custom__';
+  updateRecorderVisibility();
   const label = recordedDuration ? `Using recorded voice prompt (${recordedDuration.toFixed(1)}s)` : 'Using recorded voice prompt';
   document.getElementById('voice-label').textContent = label;
   closeRecorderModal(false);
@@ -370,7 +395,7 @@ async function generateAudio() {
   if (!text) { alert('Please enter some text to speak.'); return; }
   lastPrompt = text;
   const voiceId = selectedVoiceId();
-  const usingRecordedVoice = document.getElementById('voice').value === '__record__' && customVoice;
+  const usingRecordedVoice = document.getElementById('voice').value === '__custom__' && customVoice;
   const go = document.getElementById('go');
   go.disabled = true; go.innerText = 'Generating...';
   try {
@@ -653,6 +678,8 @@ function clearRecordedPrompt() {
   recordedDuration = null;
   pendingVoiceBase64 = null;
   customVoice = null;
+  if (document.getElementById('voice').value === '__custom__') lastVoiceSelection = null;
+  syncVoices(true);
   document.getElementById('voice-label').textContent = 'Using default baked-in voice';
   document.getElementById('recorder-status').textContent = '';
   document.getElementById('recorder-actions').style.display = 'none';
