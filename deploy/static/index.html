@@ -86,26 +86,27 @@ footer a { color:inherit; }
 
     <div class="row">
       <div><label for="lang">Language</label><select id="lang" onchange="syncVoices()"><option value="kolokwa" selected>Kolokwa</option><option value="kpelle">Kpelle</option><option value="liberian_english">Liberian English</option></select></div>
-      <div><label for="voice">Baked-in Voice</label><select id="voice"></select></div>
+      <div><label for="voice">Voice</label><select id="voice"></select></div>
     </div>
 
-    <button class="btn" id="go" onclick="generateAudio()">Generate &amp; Play Audio</button>
+    <button class="btn" id="go" onclick="generateAudio()">Generate & Play Audio</button>
+
+    <div id="recorder-inline" class="recorder-section" style="display:none;">
+      <label>Record custom voice prompt (3–5s, continuous speech)</label>
+      <div class="recorder-controls">
+        <button class="btn" id="record-btn" onclick="toggleRecording()">🎹 Start Recording</button>
+        <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹ Stop</button>
+        <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶\ufe0f Preview</button>
+        <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑 Clear</button>
+      </div>
+      <div id="recorder-status" class="status"></div>
+      <div id="recorder-waveform" class="waveform" style="display:none;"></div>
+    </div>
 
     <details>
       <summary>Advanced settings</summary>
       <div class="settings">
-        <div class="recorder-section">
-          <label>Record custom voice prompt (3–5s, continuous speech)</label>
-          <div class="recorder-controls">
-            <button class="btn" id="record-btn" onclick="toggleRecording()">🎙️ Start Recording</button>
-            <button class="btn" id="stop-btn" onclick="stopRecording()" disabled style="display:none;">⏹️ Stop</button>
-            <button class="btn" id="play-recorded-btn" onclick="playRecordedPrompt()" disabled style="display:none;">▶️ Preview</button>
-            <button class="btn" id="clear-recorded-btn" onclick="clearRecordedPrompt()" disabled style="display:none;">🗑️ Clear</button>
-          </div>
-          <div id="recorder-status" class="status"></div>
-          <div id="recorder-waveform" class="waveform" style="display:none;"></div>
-        </div>
-        <hr style="margin:16px 0;">
+
         <label for="file">Or upload custom voice prompt (3–5s WAV)</label>
         <input type="file" id="file" accept="audio/*" onchange="loadVoiceFile(this)">
         <div id="voice-label" class="status">Using default baked-in voice</div>
@@ -200,7 +201,9 @@ async function loadVoices() {
 function syncVoices(skipDefaultText) {
   const lang = document.getElementById('lang').value;
   const select = document.getElementById('voice');
+  const prevValue = select.value;
   select.innerHTML = '';
+  // Add baked-in voices
   voices.filter(v => v.language === lang).forEach(v => {
     const opt = document.createElement('option');
     opt.value = v.id;
@@ -208,17 +211,47 @@ function syncVoices(skipDefaultText) {
     opt.selected = !!v.default;
     select.appendChild(opt);
   });
+  // Add "Record custom voice" option
+  const recordOpt = document.createElement('option');
+  recordOpt.value = '__record__';
+  recordOpt.textContent = '🎙️ Record custom voice';
+  select.appendChild(recordOpt);
+
+  // Restore previous selection if it exists in new options
+  if (prevValue && Array.from(select.options).some(o => o.value === prevValue)) {
+    select.value = prevValue;
+  }
+
   if (!skipDefaultText) {
     document.getElementById('text').value = DEFAULT_TEXTS[lang] || '';
   }
   updateCount();
   renderExamples();
+  
+  // Show/hide inline recorder based on selection
+  updateRecorderVisibility();
+}
+
+function updateRecorderVisibility() {
+  const voiceSelect = document.getElementById('voice');
+  const recorderInline = document.getElementById('recorder-inline');
+  if (voiceSelect.value === '__record__') {
+    recorderInline.style.display = 'block';
+  } else {
+    recorderInline.style.display = 'none';
+  }
 }
 async function loadVoiceFile(input) {
   if (!input.files.length) return;
   const buffer = await input.files[0].arrayBuffer();
   customVoice = btoa(new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
-  document.getElementById('voice-label').innerText = `Loaded: ${input.files[0].name}`;
+  recordedBlob = null;
+  document.getElementById('voice-label').textContent = `Loaded: ${input.files[0].name}`;
+  document.getElementById('recorder-status').textContent = '';
+  document.getElementById('play-recorded-btn').disabled = true;
+  document.getElementById('play-recorded-btn').style.display = 'none';
+  document.getElementById('clear-recorded-btn').disabled = true;
+  document.getElementById('clear-recorded-btn').style.display = 'none';
 }
 function toggleTag(btn) { btn.classList.toggle('selected'); }
 
@@ -507,11 +540,15 @@ function clearRecordedPrompt() {
   document.getElementById('clear-recorded-btn').style.display = 'none';
   document.getElementById('record-btn').disabled = false;
   document.getElementById('record-btn').style.display = 'inline-block';
+  // Reset file input
+  const fileInput = document.getElementById('file');
+  if (fileInput) fileInput.value = '';
 }
 
 renderExamples();
 updateCount();
 loadVoices();
+updateRecorderVisibility();
 </script>
 </body>
 </html>
