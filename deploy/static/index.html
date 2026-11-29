@@ -192,11 +192,18 @@ function renderExamples() {
 function decodeHeader(v) { try { return decodeURIComponent(escape(atob(v))); } catch (e) { return ''; } }
 
 async function loadVoices() {
+  // Initially populate with fallback voices so dropdown isn't empty
+  voices = FALLBACK_VOICES;
+  syncVoices();
+  updateVoiceLabel('Loading voices…');
+  setGenerateEnabled(false);
   try {
     const res = await fetch(`${baseUrl()}/v1/voices`);
     if (res.ok) { const body = await res.json(); if (body.voices && body.voices.length) voices = body.voices; }
   } catch (e) {}
   syncVoices();
+  updateVoiceLabel('Ready');
+  setGenerateEnabled(true);
 }
 function syncVoices(skipDefaultText) {
   const lang = document.getElementById('lang').value;
@@ -239,6 +246,19 @@ function updateRecorderVisibility() {
     recorderInline.style.display = 'block';
   } else {
     recorderInline.style.display = 'none';
+  }
+}
+
+function updateVoiceLabel(msg) {
+  const label = document.getElementById('voice-label');
+  if (label) label.textContent = msg;
+}
+
+function setGenerateEnabled(enabled) {
+  const btn = document.getElementById('go');
+  if (btn) {
+    btn.disabled = !enabled;
+    btn.textContent = enabled ? 'Generate & Play Audio' : 'Loading…';
   }
 }
 async function loadVoiceFile(input) {
