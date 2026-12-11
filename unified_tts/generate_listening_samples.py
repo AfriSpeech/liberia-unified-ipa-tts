@@ -8,7 +8,7 @@ from pathlib import Path
 import soundfile as sf
 import torch
 
-from .cli import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
+from .config import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
 from .tags import condition_prefix
 from .tts import UnifiedTTS
 from .voices import builtin_voice_path

@@ -24,13 +24,24 @@ from unified_tts.routing import (
     voices_for,
 )
 from unified_tts.tts import UnifiedTTS
+from unified_tts.validation import (
+    MAX_TEXT_CHARS,
+    MIN_WORDS,
+    validate_tts_text,
+)
 
-MODEL_REPO = os.getenv("LIBERIA_TTS_MODEL_REPO", "AfriSpeech/liberia-unified-ipa-tts")
+MODEL_REPO = os.getenv(
+    "LIBERIA_TTS_MODEL_REPO", "michsethowusu/liberia-unified-ipa-tts"
+)
 MODEL_DIR = Path(os.getenv("LIBERIA_TTS_MODEL_DIR", "/models/liberia-unified-ipa-tts"))
 FEEDBACK_FILE = Path(os.getenv("LIBERIA_TTS_FEEDBACK_PATH", "/data/feedback.jsonl"))
 STATIC_INDEX = Path(__file__).resolve().parent / "static/index.html"
 RULES_DIR = Path(__file__).resolve().parent / "africa_g2p_rules"
 MODEL_LOCK = threading.Lock()
+MAX_CUSTOM_VOICE_BYTES = 10 * 1024 * 1024
+MAX_CUSTOM_VOICE_BASE64_CHARS = ((MAX_CUSTOM_VOICE_BYTES + 2) // 3) * 4
+MIN_CUSTOM_VOICE_SECONDS = 1.0
+MAX_CUSTOM_VOICE_SECONDS = 15.0
 
 app = FastAPI(title="Liberia Unified IPA TTS API", version="1.0.0")
 app.add_middleware(
@@ -46,13 +57,11 @@ VOICE_METADATA = []
 
 
 class TTSRequest(BaseModel):
-    text: str = Field(..., max_length=2000)
+    text: str = Field(...)
     lang: str = Field("kolokwa")
-    style: str | None = None
     voice_id: str | None = None
     voice_wav_base64: str | None = None
     seed: int | None = None
-    cfg_coef: float = Field(1.0, ge=1.0, le=1.0)
 
 
 class FeedbackRequest(BaseModel):
@@ -104,6 +113,45 @@ def voice_path_by_id(voice_id):
     return MODEL_DIR / row["wav"]
 
 
+def write_custom_voice(encoded):
+    if len(encoded) > MAX_CUSTOM_VOICE_BASE64_CHARS:
+        raise HTTPException(status_code=400, detail="voice_wav_base64 is too large")
+    try:
+        voice_bytes = base64.b64decode(encoded, validate=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="invalid voice_wav_base64") from exc
+    if not voice_bytes:
+        raise HTTPException(status_code=400, detail="voice_wav_base64 is empty")
+    if len(voice_bytes) > MAX_CUSTOM_VOICE_BYTES:
+        raise HTTPException(status_code=400, detail="voice_wav_base64 is too large")
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as handle:
+        handle.write(voice_bytes)
+        path = Path(handle.name)
+    try:
+        info = sf.info(str(path))
+    except Exception as exc:
+        path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail="voice_wav_base64 must be a readable WAV audio file",
+        ) from exc
+    if info.channels != 1:
+        path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="voice prompt must be mono")
+    duration = info.frames / info.samplerate if info.samplerate else 0
+    if not MIN_CUSTOM_VOICE_SECONDS <= duration <= MAX_CUSTOM_VOICE_SECONDS:
+        path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "voice prompt must be between "
+                f"{MIN_CUSTOM_VOICE_SECONDS:g} and "
+                f"{MAX_CUSTOM_VOICE_SECONDS:g} seconds"
+            ),
+        )
+    return path
+
+
 @app.on_event("startup")
 def startup_event():
     global ENGINE, VOICE_METADATA
@@ -136,6 +184,7 @@ def health():
         "voices": len(public_voice_rows(VOICE_METADATA)),
         "languages": list(PUBLIC_LANGS),
         "device": "cpu",
+        "validation": {"min_words": MIN_WORDS, "max_chars": MAX_TEXT_CHARS},
     }
 
 
@@ -149,6 +198,7 @@ def tts(req: TTSRequest):
     if ENGINE is None:
         raise HTTPException(status_code=503, detail="model is not loaded")
     try:
+        text = validate_tts_text(req.text)
         public_lang = normalize_public_lang(req.lang)
         lang = model_lang_for(public_lang)
         allowed_voices = voices_for(public_lang)
@@ -164,18 +214,12 @@ def tts(req: TTSRequest):
 
     t0 = time.perf_counter()
     temp_path = None
+    response_voice = voice_id
     try:
         if req.voice_wav_base64:
-            try:
-                voice_bytes = base64.b64decode(req.voice_wav_base64, validate=True)
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=400, detail="invalid voice_wav_base64"
-                ) from exc
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as handle:
-                handle.write(voice_bytes)
-                temp_path = Path(handle.name)
+            temp_path = write_custom_voice(req.voice_wav_base64)
             voice = temp_path
+            response_voice = "custom"
         else:
             try:
                 voice = voice_path_by_id(voice_id)
@@ -183,7 +227,7 @@ def tts(req: TTSRequest):
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         result = ENGINE.generate(
-            req.text,
+            text,
             lang,
             voice=voice,
             seed=req.seed,
@@ -201,7 +245,7 @@ def tts(req: TTSRequest):
             "X-Realtime-Factor": f"{audio_seconds / max(compute_seconds, 0.001):.3f}",
             "X-Spoken-Text": b64_header(result["text"]),
             "X-Demo-Language": public_lang,
-            "X-Voice-Id": voice_id,
+            "X-Voice-Id": response_voice,
             "X-Model-Language": lang,
             "X-Model-Style": lang,
             "X-G2P-Mode": g2p_mode,
@@ -211,10 +255,13 @@ def tts(req: TTSRequest):
         )
     except HTTPException:
         raise
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="generation failed") from exc
     finally:
-        if temp_path is not None:
+        if temp_path is not None and ENGINE is not None:
+            ENGINE._states.pop(str(temp_path), None)
             temp_path.unlink(missing_ok=True)
 
 

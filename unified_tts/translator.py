@@ -5,7 +5,7 @@ from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 from .g2p import T5_LANGS, normalize_lang
 
-MODEL_ID = "AfriSpeech/t5-small-english-kolokwa"
+MODEL_ID = "michsethowusu/t5-small-english-kolokwa"
 PREFIX = "translate English to Liberian English: "
 
 

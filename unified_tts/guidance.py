@@ -40,7 +40,9 @@ class GuidedTTSModel(TTSModel):
     def wrap(cls, model: TTSModel, cfg_coef: float) -> "GuidedTTSModel":
         """Turn a loaded TTSModel into a GuidedTTSModel in place (no weight copy)."""
         if not model.flow_lm.insert_bos_before_voice:
-            raise ValueError("guidance needs a model with insert_bos_before_voice (the null prefix)")
+            raise ValueError(
+                "guidance needs a model with insert_bos_before_voice (the null prefix)"
+            )
         model.__class__ = cls
         model.cfg_coef = float(cfg_coef)  # ty: ignore[invalid-assignment]
         return model  # ty: ignore[invalid-return-type]
@@ -81,10 +83,14 @@ class GuidedTTSModel(TTSModel):
                 model_state, text_tokens, backbone_input_latents, audio_conditioning
             )
         if has_text or audio_conditioning is not None or n_lat != 1:
-            raise NotImplementedError("guidance does not support teacher_force_previous_chunk")
+            raise NotImplementedError(
+                "guidance does not support teacher_force_previous_chunk"
+            )
         assert backbone_input_latents is not None
         fl = self.flow_lm
-        seq = torch.where(torch.isnan(backbone_input_latents), fl.bos_emb, backbone_input_latents)
+        seq = torch.where(
+            torch.isnan(backbone_input_latents), fl.bos_emb, backbone_input_latents
+        )
         inp = fl.input_linear(seq)
         empty = inp.new_empty((inp.shape[0], 0, fl.dim))
         z_cond = fl.backbone(inp, empty, seq, model_state=model_state)[:, -1].float()
@@ -99,9 +105,12 @@ class GuidedTTSModel(TTSModel):
         if self.noise_clamp is None:
             torch.nn.init.normal_(noise, mean=0.0, std=std)
         else:
-            torch.nn.init.trunc_normal_(noise, mean=0.0, std=std, a=-self.noise_clamp,
-                                        b=self.noise_clamp)
-        latent = _DECODE[fl.flow_type](partial(fl.flow_net, z), noise, self.sampler_decode_steps)
+            torch.nn.init.trunc_normal_(
+                noise, mean=0.0, std=std, a=-self.noise_clamp, b=self.noise_clamp
+            )
+        latent = _DECODE[fl.flow_type](
+            partial(fl.flow_net, z), noise, self.sampler_decode_steps
+        )
         return latent[:, None, :], is_eos
 
 
@@ -126,7 +135,9 @@ class TorchTTS:
         v = str(voice) if voice else self.default_voice(lang)
         if v not in self._states:
             self._states[v] = self.model.get_state_for_audio_prompt(v)
-        audio = self.model.generate_audio(self._states[v], text if ipa else to_ipa(text, lang))
+        audio = self.model.generate_audio(
+            self._states[v], text if ipa else to_ipa(text, lang)
+        )
         return audio.detach().cpu().numpy().astype(np.float32)
 
     def save(self, audio, path) -> None:
@@ -135,16 +146,22 @@ class TorchTTS:
         scipy.io.wavfile.write(str(path), self.sample_rate, audio)
 
 
-def load_torch(repo: str = "AfriSpeech/africa-tts", cfg: float = 1.0, **kwargs) -> TorchTTS:
+def load_torch(
+    repo: str = "AfriSpeech/africa-tts", cfg: float = 1.0, **kwargs
+) -> TorchTTS:
     """A model through pocket-tts / PyTorch, with guidance `cfg` (1.0 = none)."""
     local = Path(repo)
-    config = str(local / "config.yaml") if local.is_dir() else f"hf://{repo}/config.yaml"
+    config = (
+        str(local / "config.yaml") if local.is_dir() else f"hf://{repo}/config.yaml"
+    )
     model = TTSModel.load_model(config=config, **kwargs)
     if cfg != 1.0:
         model = GuidedTTSModel.wrap(model, cfg)
     return TorchTTS(model, repo)
 
 
-def load_base(cfg: float = 2.0, repo: str = "AfriSpeech/africa-tts-base", **kwargs) -> TorchTTS:
+def load_base(
+    cfg: float = 2.0, repo: str = "AfriSpeech/africa-tts-base", **kwargs
+) -> TorchTTS:
     """The 24-layer base model, with guidance `cfg` (1.0 = none)."""
     return load_torch(repo, cfg, **kwargs)

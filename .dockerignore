@@ -1,5 +1,6 @@
 .git
 .gitignore
+.env
 __pycache__
 *.pyc
 .pytest_cache
@@ -15,6 +16,7 @@ build
 !README.md
 !DEPLOY.md
 samples/
+tests/
 training/
 models/
 *.wav

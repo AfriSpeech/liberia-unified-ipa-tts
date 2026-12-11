@@ -8,11 +8,11 @@ from pathlib import Path
 
 import soundfile as sf
 
-from .cli import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
+from .config import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
 from .tts import UnifiedTTS
 from .voices import builtin_voice_path
 
-LANGS = ["kolokwa", "liberian_english", "loma", "kpelle"]
+LANGS = ["kolokwa", "liberian_english", "kpelle"]
 
 
 def load_jsonl(path):
@@ -78,8 +78,8 @@ def pick_texts(rows, prompt_id, count, rng):
 
 def write_html(out_dir, metadata, langs):
     parts = [
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
         "<title>Unified IPA TTS Samples</title><style>",
         "body{font-family:system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;line-height:1.5}",
         "section{border:1px solid #ddd;border-radius:12px;padding:1rem 1.25rem;margin-bottom:1.25rem}",
@@ -89,7 +89,7 @@ def write_html(out_dir, metadata, langs):
         ".meta{color:#666;font-size:.85rem}.voice{background:#f7f7f7;padding:.75rem;border-radius:8px;margin-bottom:.75rem}",
         ".sub{color:#555;margin-bottom:2rem}</style></head><body>",
         "<h1>Unified IPA TTS Samples</h1>",
-        f"<div class=\"sub\">Frontend: transcript for Kolokwa/Liberian English, africa-g2p for Loma/Kpelle · Checkpoint: {html.escape(metadata['checkpoint'])}</div>",
+        f'<div class="sub">Frontend: transcript for Kolokwa/Liberian English, mixed for Kpelle · Checkpoint: {html.escape(metadata["checkpoint"])}</div>',
     ]
     by_lang = defaultdict(list)
     for sample in metadata["samples"]:
@@ -99,16 +99,26 @@ def write_html(out_dir, metadata, langs):
         if not samples:
             continue
         parts.append(f"<section><h2>{html.escape(lang)}</h2>")
-        parts.append(f"<div class=\"voice\"><strong>Voice prompt</strong><audio controls preload=\"none\" src=\"{html.escape(samples[0]['voice_rel'])}\"></audio></div>")
+        parts.append(
+            f'<div class="voice"><strong>Voice prompt</strong><audio controls preload="none" src="{html.escape(samples[0]["voice_rel"])}"></audio></div>'
+        )
         for sample in samples:
             input_text = str(sample.get("input_text", sample["text"]))
-            parts.append("<div class=\"item\">")
-            parts.append(f"<audio controls preload=\"none\" src=\"{html.escape(sample['wav_rel'])}\"></audio>")
-            parts.append(f"<div><strong>Input grapheme:</strong> {html.escape(input_text)}</div>")
+            parts.append('<div class="item">')
+            parts.append(
+                f'<audio controls preload="none" src="{html.escape(sample["wav_rel"])}"></audio>'
+            )
+            parts.append(
+                f"<div><strong>Input grapheme:</strong> {html.escape(input_text)}</div>"
+            )
             label = "Model text" if sample.get("frontend") == "transcript" else "IPA"
             model_text = str(sample.get("text", sample.get("ipa", "")))
-            parts.append(f"<div><strong>{label}:</strong> <code>{html.escape(model_text)}</code></div>")
-            parts.append(f"<div class=\"meta\">source: {html.escape(str(sample.get('source', '')))} · {html.escape(str(sample.get('source_id', '')))}</div>")
+            parts.append(
+                f"<div><strong>{label}:</strong> <code>{html.escape(model_text)}</code></div>"
+            )
+            parts.append(
+                f'<div class="meta">source: {html.escape(str(sample.get("source", "")))} · {html.escape(str(sample.get("source_id", "")))}</div>'
+            )
             parts.append("</div>")
         parts.append("</section>")
     parts.append("</body></html>")
@@ -117,9 +127,25 @@ def write_html(out_dir, metadata, langs):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--manifest", type=Path, default=Path("/mnt/volume_d2wey28/data/unified_guided_tts/manifests/valid.jsonl"))
-    parser.add_argument("--prompts", type=Path, help="JSONL with language and text fields for out-of-domain samples")
-    parser.add_argument("--out", type=Path, default=Path("/mnt/volume_d2wey28/data/unified_ipa_tts/samples/teacher_best_inference"))
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path(
+            "/mnt/volume_d2wey28/data/unified_guided_tts/manifests/valid.jsonl"
+        ),
+    )
+    parser.add_argument(
+        "--prompts",
+        type=Path,
+        help="JSONL with language and text fields for out-of-domain samples",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path(
+            "/mnt/volume_d2wey28/data/unified_ipa_tts/samples/teacher_best_inference"
+        ),
+    )
     parser.add_argument("--checkpoint", default=DEFAULT_CHECKPOINT)
     parser.add_argument("--tokenizer", default=DEFAULT_TOKENIZER)
     parser.add_argument("--base-config", default=DEFAULT_BASE_CONFIG)
@@ -145,7 +171,9 @@ def main():
         eos_threshold=args.eos_threshold,
     )
 
-    manifest_rows = [row for row in load_jsonl(args.manifest) if row.get("language") in langs]
+    manifest_rows = [
+        row for row in load_jsonl(args.manifest) if row.get("language") in langs
+    ]
     voice_by_lang = defaultdict(list)
     for row in manifest_rows:
         voice_by_lang[row["language"]].append(row)
@@ -186,14 +214,18 @@ def main():
             prompt = {}
         else:
             prompt = pick_prompt(voice_by_lang[lang], rng)
-            voice_audio, voice_sr = sf.read(prompt["path"], dtype="float32", always_2d=True)
+            voice_audio, voice_sr = sf.read(
+                prompt["path"], dtype="float32", always_2d=True
+            )
             voice_audio = voice_audio[: int(4.0 * voice_sr)]
             sf.write(voice_path, voice_audio, voice_sr)
             prompt_id = prompt["id"]
         if args.prompts:
             texts = sample_by_lang[lang][: args.per_lang]
         else:
-            texts = pick_texts(voice_by_lang[lang], prompt.get("id"), args.per_lang, rng)
+            texts = pick_texts(
+                voice_by_lang[lang], prompt.get("id"), args.per_lang, rng
+            )
         print(f"{lang}: voice {prompt_id}, {len(texts)} texts", flush=True)
         for index, row in enumerate(texts):
             input_text = str(row.get("text", row.get("transcript_orig", ""))).strip()
@@ -225,7 +257,9 @@ def main():
             )
             print(f"  {wav_path.name}: {result['text']}", flush=True)
 
-    (args.out / "meta.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    (args.out / "meta.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     write_html(args.out, metadata, langs)
     print(f"done: {len(metadata['samples'])} samples in {args.out}", flush=True)
 

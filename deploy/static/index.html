@@ -82,7 +82,7 @@ footer a { color:inherit; }
     <span><span class="brand-title">LEIN</span><span class="brand-subtitle">Liberia Entrepreneurship and Innovation Network</span></span>
   </a>
   <div class="nav-actions">
-    <a href="https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples" target="_blank" rel="noopener" class="nav-btn">Samples</a>
+    <a href="https://huggingface.co/spaces/michsethowusu/liberia-unified-ipa-tts-samples" target="_blank" rel="noopener" class="nav-btn">Samples</a>
     <a href="https://leinhub.org/solutions" target="_blank" rel="noopener" class="nav-btn primary">Solutions Hub</a>
   </div>
 </nav>
@@ -95,7 +95,7 @@ footer a { color:inherit; }
 
   <section class="card">
     <div class="label-row"><span><label for="text">Text to Speak</label></span><span class="count" id="count">0 characters</span></div>
-    <textarea id="text" oninput="updateCount()">I went to the market this morning and the price of rice has gone up again.</textarea>
+    <textarea id="text" maxlength="500" oninput="updateCount()">I went to the market this morning and the price of rice has gone up again.</textarea>
     <div class="chips-label" id="examples-label">Click a Kolokwa example to load it:</div>
     <div class="chips" id="chips"></div>
 
@@ -137,7 +137,7 @@ footer a { color:inherit; }
       <div class="settings">
         <div id="voice-label" class="status">Using default baked-in voice</div>
         <label for="api">API endpoint</label>
-        <input type="text" id="api" value="https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run">
+        <input type="text" id="api" value="" placeholder="Default: this server (/v1/tts) or https://...modal.run">
       </div>
     </details>
   </section>
@@ -162,7 +162,7 @@ footer a { color:inherit; }
     </div>
   </section>
 </main>
-<footer>© 2026 <a href="https://leinhub.org/">LEIN</a> · <a href="https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples">Samples</a> · <a href="https://africancaribbeannetwork.org">AACN</a></footer>
+<footer>© 2026 <a href="https://leinhub.org/">LEIN</a> · <a href="https://huggingface.co/spaces/michsethowusu/liberia-unified-ipa-tts-samples">Samples</a> · <a href="https://africancaribbeannetwork.org">AACN</a></footer>
 <script>
 const FALLBACK_VOICES = [
   {language:'kpelle', id:'kp_2', label:'Kpelle voice', default:true}, {language:'kpelle', id:'kp_1', label:'Kpelle voice 1'},
@@ -198,7 +198,13 @@ const EXAMPLES = [
   {lang:'liberian_english', text:'If you see Samuel, tell him that I will call him later.'}
 ];
 
+const API_INPUT = document.getElementById('api');
+if (API_INPUT && !API_INPUT.value) {
+  const params = new URLSearchParams(location.search);
+  API_INPUT.value = params.get('api') || (location.hostname.endsWith('.hf.space') ? 'https://michaelseth70--liberia-unified-ipa-tts-api-api.us-east.modal.run' : '');
+}
 function baseUrl() { return document.getElementById('api').value.trim().replace(/\/+$/,''); }
+function countWords(text) { return (text.match(/[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*/gu) || []).length; }
 function updateCount() { document.getElementById('count').innerText = `${document.getElementById('text').value.length} characters`; }
 function setPrompt(lang, text) { document.getElementById('lang').value = lang; document.getElementById('text').value = text; syncVoices(true); updateCount(); }
 function renderExamples() {
@@ -393,6 +399,7 @@ async function generateAudio() {
   const text = document.getElementById('text').value.trim();
   const lang = document.getElementById('lang').value;
   if (!text) { alert('Please enter some text to speak.'); return; }
+  if (countWords(text) < 2) { alert('Please enter at least two words. Single-word synthesis is disabled because the model is unpredictable on very short inputs.'); return; }
   lastPrompt = text;
   const voiceId = selectedVoiceId();
   const usingRecordedVoice = document.getElementById('voice').value === '__custom__' && customVoice;
@@ -402,7 +409,7 @@ async function generateAudio() {
     const t0 = performance.now();
     const res = await fetch(`${baseUrl()}/v1/tts`, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text, lang, style:lang, voice_id:voiceId, voice_wav_base64:usingRecordedVoice ? customVoice : null})
+      body:JSON.stringify({text, lang, voice_id:voiceId, voice_wav_base64:usingRecordedVoice ? customVoice : null})
     });
     if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
     const blob = await res.blob();

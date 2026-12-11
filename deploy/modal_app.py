@@ -8,20 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 image = (
     modal.Image.debian_slim(python_version="3.10")
     .apt_install("libsndfile1", "ffmpeg", "git")
-    .pip_install(
-        "torch",
-        "pocket-tts>=0.4.0",
-        "fastapi>=0.110.0",
-        "uvicorn>=0.28.0",
-        "pydantic>=2.0",
-        "huggingface_hub>=0.24.0",
-        "soundfile>=0.12.1",
-        "numpy>=1.24.0",
-        "pyyaml>=6.0",
-        "tokenizers>=0.15.0",
-        "transformers>=4.40.0",
-        "git+https://github.com/AfriSpeech/africa-g2p.git@a8a53cd2e5c8cadba1a3d73ee2f6cca401e9b190",
-    )
+    .pip_install_from_requirements(str(ROOT / "requirements.txt"))
     .env(
         {
             "PYTHONPATH": "/root:/root/deploy",

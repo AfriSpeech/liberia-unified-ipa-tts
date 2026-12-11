@@ -6,11 +6,10 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from .cli import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
+from .config import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
 from .routing import (
     PUBLIC_LANGS,
-    codeswitch_for,
-    g2p_lang_for,
+    g2p_mode_for,
     model_lang_for,
     public_lang_for_source,
     voices_for,
@@ -91,7 +90,7 @@ def write_gallery(out_dir, metadata, cer_rows):
         ".meta{color:#666;font-size:.85rem}.voice{background:#f7f7f7;padding:.75rem;border-radius:8px;margin:.5rem 0}",
         ".sub{color:#555;margin-bottom:2rem}.score{color:#3730a3}</style></head><body>",
         "<h1>Liberia Unified IPA TTS Samples</h1>",
-        '<div class="sub">Kolokwa is routed through the Kpelle tag; text is phonemized with Africa G2P as Kpelle for kp_2 and as Loma for lo_1. Loma/Kpelle embedded English uses the Africa TTS code-switch lexicon.</div>',
+        '<div class="sub">Kpelle uses the mixed frontend. Kolokwa and Liberian English use raw transcript text.</div>',
     ]
     by_lang = defaultdict(list)
     for sample in metadata["samples"]:
@@ -171,8 +170,7 @@ def generate(args):
         ]
         counters[public_lang] += 1
         voice_path, voice_rel = voice_paths[voice_id]
-        g2p_lang = g2p_lang_for(public_lang, voice_id)
-        codeswitch = codeswitch_for(public_lang)
+        g2p_mode = g2p_mode_for(public_lang)
         wav_path = audio_dir / f"{safe_name(row['id'])}_{voice_id}.wav"
         result = tts.generate(
             row["text"],
@@ -181,8 +179,7 @@ def generate(args):
             out=wav_path,
             seed=args.seed + index,
             style=model_lang,
-            g2p_lang=g2p_lang,
-            codeswitch=codeswitch,
+            g2p_mode=g2p_mode,
         )
         samples.append(
             {
@@ -194,8 +191,7 @@ def generate(args):
                 "text": result["text"],
                 "condition_prefix": result["condition_prefix"],
                 "frontend": result["frontend"],
-                "g2p_lang": g2p_lang,
-                "codeswitch": codeswitch,
+                "g2p_mode": g2p_mode,
                 "wav": str(wav_path),
                 "wav_rel": f"audio/{wav_path.name}",
                 "voice": str(voice_path),

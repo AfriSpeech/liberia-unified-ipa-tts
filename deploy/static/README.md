@@ -6,13 +6,15 @@ colorTo: purple
 sdk: static
 pinned: true
 license: cc-by-nc-4.0
-short_description: Live TTS demo for Loma, Kpelle and Kolokwa
+short_description: Live TTS demo for Kpelle, Kolokwa and Liberian English
 ---
 
 # Liberia Unified Speech Studio
 
-Live demo for the private `AfriSpeech/liberia-unified-ipa-tts` 110M checkpoint.
+Live demo for the private `michsethowusu/liberia-unified-ipa-tts` checkpoint.
 
-Language options are Loma, Kpelle, and Kolokwa. Loma uses the Loma tag and voices, Kpelle uses the Kpelle tag and voices, and Kolokwa uses the Kpelle tag with the Kpelle default voice plus the Loma voice as the alternate. Kolokwa bypasses the code-switch lexicon: text is phonemized with Africa G2P as Kpelle for `kp_2` and as Loma for `lo_1`. Embedded English in Loma/Kpelle selections still uses the Africa TTS code-switch lexicon.
+The deployment API exposes Kpelle, Kolokwa, and Liberian English. Kpelle uses `<lang:kpelle>` with the `mixed` frontend and voices `kp_2` (default) and `kp_1`. Kolokwa uses `<lang:kolokwa>` with raw transcript text and voices `ko_2` (default) and `ko_1`. Liberian English uses `<lang:liberian_english>` with raw transcript text and voices `le_1` (default) and `le_2`.
 
-Pre-generated samples: https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples
+Loma is not exposed by the deployment API.
+
+Pre-generated samples: https://huggingface.co/spaces/michsethowusu/liberia-unified-ipa-tts-samples

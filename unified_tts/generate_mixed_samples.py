@@ -6,7 +6,7 @@ from collections import defaultdict
 import soundfile as sf
 import torch
 
-from .cli import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
+from .config import DEFAULT_BASE_CONFIG, DEFAULT_CHECKPOINT, DEFAULT_TOKENIZER
 from .tags import condition_prefix
 from .tts import UnifiedTTS
 from .voices import builtin_voice_path
@@ -46,23 +46,29 @@ def load_prompts(standard_path, cs_path, limit):
         lang = str(row.get("language", "")).strip().lower()
         if lang not in ("kpelle", "kolokwa", "liberian_english"):
             continue
-        grouped[lang].append({
-            "id": str(row.get("source_id", row.get("id", len(grouped[lang]) + 1))),
-            "language": lang,
-            "text": str(row.get("text", "")).strip(),
-            "source": row.get("source", ""),
-        })
+        grouped[lang].append(
+            {
+                "id": str(row.get("source_id", row.get("id", len(grouped[lang]) + 1))),
+                "language": lang,
+                "text": str(row.get("text", "")).strip(),
+                "source": row.get("source", ""),
+            }
+        )
     if cs_path:
         for row in read_jsonl(cs_path):
             lang = str(row.get("language", "")).strip().lower()
             if lang not in ("kpelle", "kolokwa", "liberian_english"):
                 continue
-            grouped[lang].append({
-                "id": str(row.get("source_id", row.get("id", len(grouped[lang]) + 1))),
-                "language": lang,
-                "text": str(row.get("text", "")).strip(),
-                "source": row.get("source", "code-switch"),
-            })
+            grouped[lang].append(
+                {
+                    "id": str(
+                        row.get("source_id", row.get("id", len(grouped[lang]) + 1))
+                    ),
+                    "language": lang,
+                    "text": str(row.get("text", "")).strip(),
+                    "source": row.get("source", "code-switch"),
+                }
+            )
     rows = []
     for lang in ("kpelle", "kolokwa", "liberian_english"):
         selected = grouped[lang][:limit] if limit else grouped[lang]
@@ -99,28 +105,32 @@ def generate(args):
         else:
             converted, frontend = text, "transcript"
         model_text = f"{condition_prefix(lang, lang)} {converted}"
-        voice_id = {"kpelle": "kp_2", "kolokwa": "ko_2", "liberian_english": "le_1"}[lang]
+        voice_id = {"kpelle": "kp_2", "kolokwa": "ko_2", "liberian_english": "le_1"}[
+            lang
+        ]
         voice = builtin_voice_path(lang, voice_id)
         if voice is None:
             raise RuntimeError(f"missing voice prompt: {voice_id}")
         torch.manual_seed(args.seed + index)
-        audio = tts.model.generate_audio(
-            tts._state(voice), model_text, max_tokens=250
-        )
+        audio = tts.model.generate_audio(tts._state(voice), model_text, max_tokens=250)
         wav_path = args.out / "audio" / f"{safe_name(prompt['id'])}_{voice_id}.wav"
         wav_path.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(wav_path, audio.detach().cpu().numpy().astype("float32"), tts.sample_rate)
-        rows.append({
-            "id": prompt["id"],
-            "language": lang,
-            "voice_id": voice_id,
-            "input_text": prompt["text"],
-            "converted": converted,
-            "model_text": model_text,
-            "frontend": frontend,
-            "wav": str(wav_path),
-            "wav_rel": f"audio/{wav_path.name}",
-        })
+        sf.write(
+            wav_path, audio.detach().cpu().numpy().astype("float32"), tts.sample_rate
+        )
+        rows.append(
+            {
+                "id": prompt["id"],
+                "language": lang,
+                "voice_id": voice_id,
+                "input_text": prompt["text"],
+                "converted": converted,
+                "model_text": model_text,
+                "frontend": frontend,
+                "wav": str(wav_path),
+                "wav_rel": f"audio/{wav_path.name}",
+            }
+        )
         print(f"{prompt['id']} {lang}: {model_text}", flush=True)
     metadata = {
         "checkpoint": str(args.checkpoint),
@@ -141,11 +151,13 @@ def generate(args):
 def write_gallery(out_dir, rows):
     import html
     from collections import defaultdict
+
     grouped = defaultdict(list)
     for row in rows:
         grouped[row["language"]].append(row)
     parts = [
-        "<!doctype html>", "<html><head><meta charset='utf-8'>",
+        "<!doctype html>",
+        "<html><head><meta charset='utf-8'>",
         "<title>Mixed English orthography + local IPA samples</title>",
         "<style>body{font-family:system-ui,sans-serif;margin:24px;color:#17202a;background:#f7f8fa}"
         "h1{font-size:24px}h2{margin-top:28px;font-size:19px}.sub{color:#5c6773;margin-bottom:18px}"
@@ -164,11 +176,21 @@ def write_gallery(out_dir, rows):
         parts.append("<div class='grid'>")
         for row in items:
             parts.append("<div class='card'>")
-            parts.append(f"<div class='meta'>{html.escape(row['id'])} · {html.escape(row['voice_id'])}</div>")
-            parts.append(f"<div class='text'>Source: {html.escape(row['input_text'])}</div>")
-            parts.append(f"<div class='text'>Frontend: <code>{html.escape(row['converted'])}</code></div>")
-            parts.append(f"<div class='text'>Model: <code>{html.escape(row['model_text'])}</code></div>")
-            parts.append(f"<audio controls preload='none' src='{html.escape(row['wav_rel'])}'></audio>")
+            parts.append(
+                f"<div class='meta'>{html.escape(row['id'])} · {html.escape(row['voice_id'])}</div>"
+            )
+            parts.append(
+                f"<div class='text'>Source: {html.escape(row['input_text'])}</div>"
+            )
+            parts.append(
+                f"<div class='text'>Frontend: <code>{html.escape(row['converted'])}</code></div>"
+            )
+            parts.append(
+                f"<div class='text'>Model: <code>{html.escape(row['model_text'])}</code></div>"
+            )
+            parts.append(
+                f"<audio controls preload='none' src='{html.escape(row['wav_rel'])}'></audio>"
+            )
             parts.append("</div>")
         parts.append("</div>")
     parts.append("</body></html>")
@@ -177,7 +199,10 @@ def write_gallery(out_dir, rows):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="Generate mixed English orthography + local IPA samples")
+
+    parser = argparse.ArgumentParser(
+        description="Generate mixed English orthography + local IPA samples"
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--standard", type=Path, default=DEFAULT_PROMPTS)
     parser.add_argument("--codeswitch", type=Path, default=DEFAULT_CODESWITCH)
