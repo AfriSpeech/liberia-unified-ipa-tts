@@ -27,7 +27,6 @@ model_volume = modal.Volume.from_name(
 feedback_volume = modal.Volume.from_name(
     "liberia-unified-ipa-tts-feedback-vol", create_if_missing=True
 )
-hf_secret = modal.Secret.from_name("liberia-unified-ipa-tts-hf")
 
 
 @app.function(
@@ -38,7 +37,6 @@ hf_secret = modal.Secret.from_name("liberia-unified-ipa-tts-hf")
     scaledown_window=300,
     timeout=600,
     volumes={"/models": model_volume, "/data": feedback_volume},
-    secrets=[hf_secret],
 )
 @modal.concurrent(max_inputs=16)
 @modal.asgi_app()

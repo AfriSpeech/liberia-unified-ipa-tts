@@ -25,7 +25,6 @@ See [DEPLOY.md](DEPLOY.md) for complete Modal and Docker instructions.
 ```bash
 pip install modal
 modal setup
-modal secret create liberia-unified-ipa-tts-hf HF_TOKEN=hf_...
 modal deploy deploy/modal_app.py
 ```
 
@@ -38,7 +37,6 @@ MODAL_PROFILE=your-profile modal deploy deploy/modal_app.py
 ### Docker
 
 ```bash
-export HF_TOKEN=hf_...
 docker compose up --build
 ```
 
@@ -92,11 +90,11 @@ The demo page applies the same two-word minimum before calling the API.
 
 ## Model
 
-The deployment expects the private checkpoint:
+The deployment uses the public checkpoint:
 
 - `michsethowusu/liberia-unified-ipa-tts`
 
-Set `HF_TOKEN` with access to that repository. Model files are downloaded into `LIBERIA_TTS_MODEL_DIR` on first startup and reused afterward.
+No Hugging Face token is required. Model files are downloaded into `LIBERIA_TTS_MODEL_DIR` on first startup and reused afterward.
 
 ## Configuration
 
@@ -104,7 +102,7 @@ Set `HF_TOKEN` with access to that repository. Model files are downloaded into `
 |---|---|---|
 | `LIBERIA_TTS_MODEL_REPO` | `michsethowusu/liberia-unified-ipa-tts` | Hugging Face model repository |
 | `LIBERIA_TTS_MODEL_DIR` | `/models/liberia-unified-ipa-tts` | Local model cache |
-| `HF_TOKEN` | unset | Token for the private model repository |
+| `HF_TOKEN` | unset | Optional; not needed for the public model |
 | `LIBERIA_TTS_FEEDBACK_PATH` | `/data/feedback.jsonl` | Feedback log path |
 
 ## Training code

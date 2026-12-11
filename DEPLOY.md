@@ -12,11 +12,9 @@ Loma is intentionally not exposed by the deployment service.
 
 ## Prerequisites
 
-- Access to the private model repository `michsethowusu/liberia-unified-ipa-tts`.
-- A Hugging Face token with read access to that repository.
+- The model repository `michsethowusu/liberia-unified-ipa-tts` is public.
 - Either a Modal account, or Docker with Docker Compose.
-
-The model repository is private. If it is made public later, `HF_TOKEN` can be omitted.
+- No Hugging Face token is required for deployment.
 
 ## Option A: Modal
 
@@ -25,12 +23,6 @@ Install and authenticate the Modal client:
 ```bash
 pip install modal
 modal setup
-```
-
-Create the Hugging Face secret used by `deploy/modal_app.py`:
-
-```bash
-modal secret create liberia-unified-ipa-tts-hf HF_TOKEN=hf_...
 ```
 
 Deploy:
@@ -71,7 +63,6 @@ The Modal app stores model files in `liberia-unified-ipa-tts-model-vol` and feed
 Build and run with Compose:
 
 ```bash
-export HF_TOKEN=hf_...
 docker compose up --build
 ```
 
@@ -83,7 +74,6 @@ docker build -t liberia-tts .
 docker run -d \
   --name liberia-tts \
   -p 8000:8000 \
-  -e HF_TOKEN=hf_... \
   -v "$(pwd)/model_cache:/app/model_cache" \
   liberia-tts
 ```
@@ -101,7 +91,6 @@ pip install -r requirements.txt
 
 export LIBERIA_TTS_MODEL_REPO=michsethowusu/liberia-unified-ipa-tts
 export LIBERIA_TTS_MODEL_DIR=./model_cache
-export HF_TOKEN=hf_...
 
 uvicorn deploy.app:app --host 0.0.0.0 --port 8000
 ```
@@ -184,7 +173,7 @@ Set `LIBERIA_TTS_MODEL_DIR` to a persistent path. The Docker Compose file mounts
 
 ## Troubleshooting
 
-- **401 or 403 from Hugging Face:** the model is private; set a valid `HF_TOKEN`.
+- **401 or 403 from Hugging Face:** the model is public; check the repository ID or whether access has been restricted.
 - **Build fails on `pyproject.toml`:** this was an old Dockerfile bug; the current Dockerfile installs only `requirements.txt`.
 - **Container is unhealthy during first start:** the first model download can exceed the normal start period; check `docker logs liberia-tts`.
 - **Loma is rejected:** this is intentional. The deployment API supports Kpelle, Kolokwa, and Liberian English only.

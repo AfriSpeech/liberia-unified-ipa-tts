@@ -38,13 +38,13 @@ Source checkpoint: `{checkpoint}`
 
 Distilled CFG baking: inference should use `cfg={cfg}`.
 
-Status: private model repo for testing. Public samples are available at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples and the live demo at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-demo.
+Status: public model repository. Deployment instructions are in https://github.com/AfriSpeech/liberia-unified-ipa-tts.
 
 Built-in voice prompts are bundled under `voice_prompts/`. Defaults are `le_1`, `ko_2`, `kp_2`, and `lo_1`; alternates are `le_2`, `ko_1`, `kp_1`, and `lo_2`.
 
-The public demo exposes only Loma, Kpelle, and Kolokwa. Loma and Kpelle use their own tags and voices with the Africa TTS code-switch lexicon for embedded English. Kolokwa maps to the `<lang:kpelle>` tag with `kp_2` default and `lo_1` alternate voice, but bypasses the code-switch lexicon: text is phonemized with Africa G2P as Kpelle for `kp_2` and as Loma for `lo_1`, as in the previous Space behavior with English typed into Kpelle. The `<lang:kolokwa>` and `<lang:liberian_english>` tags remain in the tokenizer but are not exposed in the demo.
+The deployment API exposes Kpelle, Kolokwa, and Liberian English. Kpelle uses `<lang:kpelle>` with the mixed frontend; Kolokwa uses `<lang:kolokwa>` and Liberian English uses `<lang:liberian_english>` with raw transcript text. Loma remains in the tokenizer but is not exposed by the deployment API.
 
-Validation: 64-prompt single-language OOD set, micro CER `0.3224`, macro CER `0.4526`. Routed 72-prompt samples: Loma micro `0.9508`, Kpelle micro `0.3557`, Kolokwa micro `0.3545`; gallery at https://huggingface.co/spaces/AfriSpeech/liberia-unified-ipa-tts-samples.
+Validation: 64-prompt single-language OOD set, micro CER `0.3224`, macro CER `0.4526`. Routed 72-prompt samples: Loma micro `0.9508`, Kpelle micro `0.3557`, Kolokwa micro `0.3545`.
 """
     path.write_text(text, encoding="utf-8")
 
