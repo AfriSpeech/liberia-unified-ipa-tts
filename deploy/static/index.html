@@ -90,7 +90,7 @@ footer a { color:inherit; }
   <div class="hero">
     <div class="eyebrow">LEIN Solutions Hub · Voice AI</div>
     <h1>Liberia Unified Speech Studio</h1>
-    <p class="hero-desc">Kpelle uses mixed English orthography + local IPA. Kolokwa and Liberian English use raw transcript.</p>
+    <p class="hero-desc">Kpelle uses mixed English orthography + local IPA. Liberian English uses raw transcript and has two voices: LE 1 (Kolokwa accent) and LE 2.</p>
   </div>
 
   <section class="card">
@@ -100,7 +100,7 @@ footer a { color:inherit; }
     <div class="chips" id="chips"></div>
 
     <div class="row">
-      <div><label for="lang">Language</label><select id="lang" onchange="syncVoices()"><option value="kolokwa" selected>Kolokwa</option><option value="kpelle">Kpelle</option><option value="liberian_english">Liberian English</option></select></div>
+      <div><label for="lang">Language</label><select id="lang" onchange="syncVoices()"><option value="kpelle">Kpelle</option><option value="liberian_english" selected>Liberian English</option></select></div>
       <div><label for="voice">Voice</label><select id="voice" onchange="syncVoices()"></select></div>
 </div>
 
@@ -165,18 +165,17 @@ footer a { color:inherit; }
 <footer>© 2026 <a href="https://leinhub.org/">LEIN</a> · <a href="https://huggingface.co/spaces/michsethowusu/liberia-unified-ipa-tts-samples">Samples</a> · <a href="https://africancaribbeannetwork.org">AACN</a></footer>
 <script>
 const FALLBACK_VOICES = [
-  {language:'kpelle', id:'kp_2', label:'Kpelle voice', default:true}, {language:'kpelle', id:'kp_1', label:'Kpelle voice 1'},
-  {language:'kolokwa', id:'ko_2', label:'Kolokwa voice', default:true}, {language:'kolokwa', id:'ko_1', label:'Kolokwa voice 1'},
-  {language:'liberian_english', id:'le_1', label:'Liberian English voice', default:true}, {language:'liberian_english', id:'le_2', label:'Liberian English voice 1'}
+  {language:'kpelle', id:'kp_1', label:'Kpelle voice', default:true},
+  {language:'liberian_english', id:'le_1', label:'Liberian English 1 (Kolokwa accent)', default:false},
+  {language:'liberian_english', id:'le_2', label:'Liberian English 2', default:true}
 ];
 let voices = FALLBACK_VOICES;
 let customVoice = null;
 let lastVoiceSelection = null;
 let lastPrompt = '';
-const langName = {kpelle:'Kpelle', kolokwa:'Kolokwa', liberian_english:'Liberian English'};
+const langName = {kpelle:'Kpelle', liberian_english:'Liberian English'};
 const DEFAULT_TEXTS = {
   kpelle: 'Bɛyɛi, dɛŋ ka pɔn kɔw laa. I am here.',
-  kolokwa: 'I went to the market this morning and the price of rice has gone up again.',
   liberian_english: 'I went to the market this morning and the price of rice has gone up again.'
 };
 const EXAMPLES = [
@@ -184,12 +183,6 @@ const EXAMPLES = [
   {lang:'kpelle', text:'gbaa village'},
   {lang:'kpelle', text:'Say it again. koo yɛ'},
   {lang:'kpelle', text:'Waa wɛɛ. Thank you very much.'},
-  {lang:'kolokwa', text:'I went to the market this morning and the price of rice has gone up again.'},
-  {lang:'kolokwa', text:'The teacher told us to bring our books tomorrow.'},
-  {lang:'kolokwa', text:'I need small change to buy bread at the shop.'},
-  {lang:'kolokwa', text:'Please send me the report before the meeting starts tomorrow.'},
-  {lang:'kolokwa', text:'The children are reading in the classroom while the rain falls outside.'},
-  {lang:'kolokwa', text:'If you see Samuel, tell him that I will call him later.'},
   {lang:'liberian_english', text:'I went to the market this morning and the price of rice has gone up again.'},
   {lang:'liberian_english', text:'The teacher told us to bring our books tomorrow.'},
   {lang:'liberian_english', text:'I need small change to buy bread at the shop.'},
@@ -305,7 +298,7 @@ function selectedVoiceId() {
   if (selected !== '__record__' && selected !== '__custom__') return selected;
   const lang = document.getElementById('lang').value;
   const match = voices.find(v => v.language === lang && v.default) || voices.find(v => v.language === lang);
-  return match ? match.id : (lang === 'kpelle' ? 'kp_2' : lang === 'kolokwa' ? 'ko_2' : 'le_1');
+  return match ? match.id : (lang === 'kpelle' ? 'kp_1' : 'le_2');
 }
 
 function setGenerateEnabled(enabled) {
@@ -319,11 +312,10 @@ function setGenerateEnabled(enabled) {
 function updateRecorderPromptText() {
   const lang = document.getElementById('lang').value;
   const prompts = {
-    kolokwa: 'I went to the market this morning and the price of rice has gone up again.',
     kpelle: 'Bɛyɛi, dɛŋ ka pɔn kɔw laa. I am here.',
     liberian_english: 'I went to the market this morning and the price of rice has gone up again.'
   };
-  const text = prompts[document.getElementById('lang').value] || prompts.kolokwa;
+  const text = prompts[document.getElementById('lang').value] || prompts.liberian_english;
   const el = document.getElementById('recorder-prompt-text');
   if (el) el.textContent = text;
 }

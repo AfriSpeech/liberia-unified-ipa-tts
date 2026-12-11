@@ -1,6 +1,6 @@
 # Liberia Unified TTS
 
-Deployable inference API for a unified Pocket TTS model covering **Kpelle**, **Kolokwa**, and **Liberian English**.
+Deployable inference API for a unified Pocket TTS model covering **Kpelle** and **Liberian English**. Liberian English exposes two voices: a Kolokwa-accent voice (`le_1`) and standard Liberian English (`le_2`).
 
 This repository intentionally has no supported CLI. Inference is exposed through the FastAPI service in `deploy/app.py`, which can run on Modal or in Docker.
 
@@ -8,9 +8,15 @@ This repository intentionally has no supported CLI. Inference is exposed through
 
 | Public language | Model tag | Frontend | Voices |
 |---|---|---|---|
-| `kpelle` | `<lang:kpelle>` | `mixed` | `kp_2` default, `kp_1` |
-| `kolokwa` | `<lang:kolokwa>` | `transcript` | `ko_2` default, `ko_1` |
-| `liberian_english` | `<lang:liberian_english>` | `transcript` | `le_1` default, `le_2` |
+| `kpelle` | `<lang:kpelle>` | `mixed` | `kp_1` |
+| `liberian_english` | `<lang:liberian_english>` or `<lang:kolokwa>` | `transcript` | `le_1`, `le_2` |
+
+`liberian_english` has two baked-in voices:
+
+- `le_1` — **Liberian English 1 (Kolokwa accent)**: routed through the internal `<lang:kolokwa>` tag with transcript text.
+- `le_2` — **Liberian English 2**: routed through `<lang:liberian_english>` with transcript text.
+
+There is no separate public `kolokwa` language. To clone another voice, supply a custom mono WAV via `voice_wav_base64`.
 
 `mixed` keeps English orthography and converts local-language text through Africa G2P. `transcript` passes raw text to the model.
 
@@ -45,10 +51,10 @@ The service listens on `http://localhost:8000`.
 ## API
 
 - `GET /health` returns load status, supported languages, and validation limits.
-- `GET /v1/voices` returns the six public voice IDs.
+- `GET /v1/voices` returns the three public voice IDs.
 - `POST /v1/tts` returns a WAV file.
 - `POST /v1/feedback` records optional feedback.
-- `GET /` serves the demo page when `deploy/static` is available.
+- `GET /` serves the bundled static frontend when `deploy/static` is available.
 
 Example:
 
@@ -58,7 +64,7 @@ curl -X POST http://localhost:8000/v1/tts \
   -d '{
     "text": "The teacher told us to bring our books tomorrow.",
     "lang": "liberian_english",
-    "voice_id": "le_1"
+    "voice_id": "le_2"
   }' \
   --output speech.wav
 ```
@@ -68,7 +74,7 @@ Request body:
 ```json
 {
   "text": "At least two words are required.",
-  "lang": "kpelle|kolokwa|liberian_english",
+  "lang": "kpelle|liberian_english",
   "voice_id": "optional public voice ID",
   "voice_wav_base64": "optional base64-encoded mono WAV",
   "seed": 2026
@@ -82,7 +88,7 @@ The API rejects requests that are likely to produce unstable output:
 - Empty text.
 - Fewer than two words. Single-word synthesis is disabled.
 - More than 500 characters.
-- Unsupported languages, including `loma`.
+- Unsupported languages, including `kolokwa` and `loma`.
 - Voices that do not belong to the selected language.
 - Custom voice prompts that are not readable WAV, are not mono, or are outside 1–15 seconds.
 

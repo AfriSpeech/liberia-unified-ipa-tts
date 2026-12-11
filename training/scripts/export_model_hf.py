@@ -30,7 +30,7 @@ tags:
 
 # {name}
 
-UnifiedIPA Pocket TTS model trained by AfriSpeech for Kolokwa, Liberian English, Loma IPA, and Kpelle IPA.
+UnifiedIPA Pocket TTS model trained by AfriSpeech for Kpelle, Liberian English, Kolokwa-accent Liberian English, and Loma IPA.
 
 Repository: `{repo_id}`
 
@@ -40,9 +40,9 @@ Distilled CFG baking: inference should use `cfg={cfg}`.
 
 Status: public model repository. Deployment instructions are in https://github.com/AfriSpeech/liberia-unified-ipa-tts.
 
-Built-in voice prompts are bundled under `voice_prompts/`. Defaults are `le_1`, `ko_2`, `kp_2`, and `lo_1`; alternates are `le_2`, `ko_1`, `kp_1`, and `lo_2`.
+Built-in voice prompts are bundled under `voice_prompts/`. Deployment uses `kp_1` for Kpelle, `le_1` for Liberian English 1 (Kolokwa accent, `<lang:kolokwa>`), and `le_2` for Liberian English 2 (`<lang:liberian_english>`); `lo_1` and `lo_2` remain available for internal Loma use.
 
-The deployment API exposes Kpelle, Kolokwa, and Liberian English. Kpelle uses `<lang:kpelle>` with the mixed frontend; Kolokwa uses `<lang:kolokwa>` and Liberian English uses `<lang:liberian_english>` with raw transcript text. Loma remains in the tokenizer but is not exposed by the deployment API.
+The deployment API exposes Kpelle and Liberian English. Kpelle uses `<lang:kpelle>` with the mixed frontend and `kp_1`. Liberian English has two voices: `le_1` uses `<lang:kolokwa>` with raw transcript text for the Kolokwa-accent route, and `le_2` uses `<lang:liberian_english>` with raw transcript text. There is no separate public `kolokwa` language. Loma remains in the tokenizer but is not exposed by the deployment API.
 
 Validation: 64-prompt single-language OOD set, micro CER `0.3224`, macro CER `0.4526`. Routed 72-prompt samples: Loma micro `0.9508`, Kpelle micro `0.3557`, Kolokwa micro `0.3545`.
 """

@@ -58,7 +58,7 @@ VOICE_METADATA = []
 
 class TTSRequest(BaseModel):
     text: str = Field(...)
-    lang: str = Field("kolokwa")
+    lang: str = Field("liberian_english")
     voice_id: str | None = None
     voice_wav_base64: str | None = None
     seed: int | None = None
@@ -167,12 +167,16 @@ def startup_event():
         cfg=1.0,
         eos_threshold=-1.0,
     )
-    _ = ENGINE.generate(
-        "Wetin we coming learn today?",
-        "kpelle",
-        voice=voice_path_by_id("kp_2"),
-        style="kpelle",
-    )
+    for public_lang in PUBLIC_LANGS:
+        for warm_voice_id in voices_for(public_lang):
+            warm_model_lang = model_lang_for(public_lang, warm_voice_id)
+            _ = ENGINE.generate(
+                "warm up",
+                warm_model_lang,
+                voice=voice_path_by_id(warm_voice_id),
+                style=warm_model_lang,
+                g2p_mode=g2p_mode_for(public_lang, warm_voice_id),
+            )
 
 
 @app.get("/health")
@@ -200,7 +204,6 @@ def tts(req: TTSRequest):
     try:
         text = validate_tts_text(req.text)
         public_lang = normalize_public_lang(req.lang)
-        lang = model_lang_for(public_lang)
         allowed_voices = voices_for(public_lang)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -210,7 +213,8 @@ def tts(req: TTSRequest):
             status_code=400,
             detail=f"voice_id {req.voice_id} is not available for {public_lang}",
         )
-    g2p_mode = g2p_mode_for(public_lang)
+    lang = model_lang_for(public_lang, voice_id)
+    g2p_mode = g2p_mode_for(public_lang, voice_id)
 
     t0 = time.perf_counter()
     temp_path = None

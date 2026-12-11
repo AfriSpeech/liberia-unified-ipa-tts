@@ -1,12 +1,13 @@
 # Deployment Guide
 
-This repository deploys one FastAPI inference service for three languages:
+This repository deploys one FastAPI inference service for Kpelle and Liberian English:
 
 | Language | Model tag | Frontend | Voices |
 |---|---|---|---|
-| Kpelle | `<lang:kpelle>` | `mixed` | `kp_2` default, `kp_1` |
-| Kolokwa | `<lang:kolokwa>` | `transcript` | `ko_2` default, `ko_1` |
-| Liberian English | `<lang:liberian_english>` | `transcript` | `le_1` default, `le_2` |
+| Kpelle | `<lang:kpelle>` | `mixed` | `kp_1` |
+| Liberian English | `<lang:liberian_english>` or `<lang:kolokwa>` | `transcript` | `le_1`, `le_2` |
+
+`liberian_english` exposes two voices: `le_1` uses the internal `<lang:kolokwa>` tag for the Kolokwa-accent sample, and `le_2` uses `<lang:liberian_english>`. There is no separate public `kolokwa` language. A custom mono WAV can be supplied via `voice_wav_base64` for cloning.
 
 Loma is intentionally not exposed by the deployment service.
 
@@ -108,8 +109,8 @@ curl http://localhost:8000/health
   "status": "ok",
   "model": "michsethowusu/liberia-unified-ipa-tts",
   "sample_rate": 24000,
-  "voices": 6,
-  "languages": ["kpelle", "kolokwa", "liberian_english"],
+  "voices": 3,
+  "languages": ["kpelle", "liberian_english"],
   "device": "cpu",
   "validation": {"min_words": 2, "max_chars": 500}
 }
@@ -117,7 +118,7 @@ curl http://localhost:8000/health
 
 ### `GET /v1/voices`
 
-Returns the six public voices. Loma voices and tags are not exposed.
+Returns the three public voices: `kp_1`, `le_1`, and `le_2`. Loma voices and tags are not exposed.
 
 ### `POST /v1/tts`
 
@@ -127,7 +128,7 @@ curl -X POST http://localhost:8000/v1/tts \
   -d '{
     "text": "The teacher told us to bring our books tomorrow.",
     "lang": "liberian_english",
-    "voice_id": "le_1",
+    "voice_id": "le_2",
     "seed": 2026
   }' \
   --output speech.wav
@@ -138,7 +139,7 @@ Request fields:
 | Field | Required | Notes |
 |---|---|---|
 | `text` | yes | At least two words, at most 500 characters |
-| `lang` | no | Defaults to `kolokwa` |
+| `lang` | no | Defaults to `liberian_english` |
 | `voice_id` | no | Defaults to the language default |
 | `voice_wav_base64` | no | Optional base64 mono WAV, 1–15 seconds |
 | `seed` | no | Optional integer seed |
@@ -154,7 +155,7 @@ Requests are rejected with HTTP 400 when:
 - Text is empty.
 - Text contains fewer than two words.
 - Text exceeds 500 characters.
-- The language is not `kpelle`, `kolokwa`, or `liberian_english`.
+- The language is not `kpelle` or `liberian_english`; `kolokwa` and `loma` are rejected.
 - The voice does not belong to the selected language.
 - A custom voice is not a readable WAV, is not mono, or is outside 1–15 seconds.
 
@@ -176,4 +177,4 @@ Set `LIBERIA_TTS_MODEL_DIR` to a persistent path. The Docker Compose file mounts
 - **401 or 403 from Hugging Face:** the model is public; check the repository ID or whether access has been restricted.
 - **Build fails on `pyproject.toml`:** this was an old Dockerfile bug; the current Dockerfile installs only `requirements.txt`.
 - **Container is unhealthy during first start:** the first model download can exceed the normal start period; check `docker logs liberia-tts`.
-- **Loma is rejected:** this is intentional. The deployment API supports Kpelle, Kolokwa, and Liberian English only.
+- **Loma or Kolokwa is rejected:** this is intentional. The deployment API supports Kpelle and Liberian English only; the Kolokwa accent is available as the `le_1` voice under Liberian English.

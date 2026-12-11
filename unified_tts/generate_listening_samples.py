@@ -140,7 +140,12 @@ def generate(args):
             code = FRONTEND_CODES[lang]
             converted = convert_text(prompt["text"], code, mode)
             model_text = f"{condition_prefix(lang, lang)} {converted}"
-            voice_id = "lo_1" if lang == "loma" else "kp_2"
+            voice_id = {
+                "kpelle": "kp_1",
+                "kolokwa": "le_1",
+                "liberian_english": "le_2",
+                "loma": "lo_1",
+            }[lang]
             voice = builtin_voice_path(lang, voice_id)
             if voice is None:
                 raise RuntimeError(f"missing voice prompt: {voice_id}")

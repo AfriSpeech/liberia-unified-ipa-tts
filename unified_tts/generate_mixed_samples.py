@@ -105,9 +105,11 @@ def generate(args):
         else:
             converted, frontend = text, "transcript"
         model_text = f"{condition_prefix(lang, lang)} {converted}"
-        voice_id = {"kpelle": "kp_2", "kolokwa": "ko_2", "liberian_english": "le_1"}[
-            lang
-        ]
+        voice_id = {
+            "kpelle": "kp_1",
+            "kolokwa": "le_1",
+            "liberian_english": "le_2",
+        }[lang]
         voice = builtin_voice_path(lang, voice_id)
         if voice is None:
             raise RuntimeError(f"missing voice prompt: {voice_id}")

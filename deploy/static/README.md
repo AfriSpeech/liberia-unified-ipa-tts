@@ -6,14 +6,19 @@ colorTo: purple
 sdk: static
 pinned: true
 license: cc-by-nc-4.0
-short_description: Live TTS demo for Kpelle, Kolokwa and Liberian English
+short_description: Bundled TTS frontend for Kpelle and Liberian English
 ---
 
 # Liberia Unified Speech Studio
 
-Live demo for the private `michsethowusu/liberia-unified-ipa-tts` checkpoint.
+Bundled frontend for the public `michsethowusu/liberia-unified-ipa-tts` checkpoint.
 
-The deployment API exposes Kpelle, Kolokwa, and Liberian English. Kpelle uses `<lang:kpelle>` with the `mixed` frontend and voices `kp_2` (default) and `kp_1`. Kolokwa uses `<lang:kolokwa>` with raw transcript text and voices `ko_2` (default) and `ko_1`. Liberian English uses `<lang:liberian_english>` with raw transcript text and voices `le_1` (default) and `le_2`.
+The deployment API exposes Kpelle and Liberian English. Liberian English has two baked-in voices:
+
+- `le_1` — **Liberian English 1 (Kolokwa accent)**: routed through the internal `<lang:kolokwa>` tag with transcript text.
+- `le_2` — **Liberian English 2**: routed through `<lang:liberian_english>` with transcript text.
+
+There is no separate public `kolokwa` language. Users can supply a custom mono WAV for voice cloning.
 
 Loma is not exposed by the deployment API.
 
