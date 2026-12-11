@@ -16,7 +16,7 @@ VOICE_ROUTES = {
     ("liberian_english", "le_1"): (
         "kolokwa",
         "transcript",
-        "Liberian English 1 (Kolokwa accent)",
+        "Liberian English 1",
     ),
     ("liberian_english", "le_2"): (
         "liberian_english",

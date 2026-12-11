@@ -58,7 +58,7 @@ def test_public_voice_rows_exposes_three_voices():
     assert {row["id"] for row in rows} == {"kp_1", "le_1", "le_2"}
     assert {row["label"] for row in rows} == {
         "Kpelle voice",
-        "Liberian English 1 (Kolokwa accent)",
+        "Liberian English 1",
         "Liberian English 2",
     }
     assert [row["id"] for row in rows if row["default"]] == ["kp_1", "le_2"]
